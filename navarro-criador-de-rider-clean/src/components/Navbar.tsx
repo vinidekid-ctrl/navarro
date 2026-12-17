@@ -147,8 +147,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             data-testid="save-rider-button"
             onClick={onSave}
             disabled={saveStatus === 'saving'}
-            aria-label={isEnglish ? 'Save Rider to Library' : 'Salvar Rider na Biblioteca'}
-            title={isEnglish ? 'Save Rider to Library' : 'Salvar Rider na Biblioteca'}
+            aria-label={projectLinked ? (isEnglish ? 'Save Rider to Library' : 'Salvar Rider na Biblioteca') : (isEnglish ? 'Save Rider' : 'Salvar Rider')}
+            title={projectLinked ? (isEnglish ? 'Save Rider to Library' : 'Salvar Rider na Biblioteca') : (isEnglish ? 'Save Rider in this browser' : 'Salvar Rider neste navegador')}
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--nv-brand-border)] bg-[var(--nv-brand-soft)] px-3 text-xs font-semibold text-[var(--nv-brand-text)] transition hover:bg-[var(--nv-brand)] hover:text-white disabled:cursor-wait disabled:opacity-60"
           >
             <Save className="h-4 w-4" aria-hidden="true" />
