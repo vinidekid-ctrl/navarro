@@ -1,0 +1,75 @@
+name: NAVARRO — Browser QA (Playwright)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "navarro-criador-de-rider-clean/**"
+      - "cifralab/**"
+      - "shared/**"
+      - "scripts/browser-qa.cjs"
+      - ".github/workflows/browser-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-qa:
+    name: Chromium — project Rider isolation and navigation history
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: navarro-criador-de-rider-clean
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install application dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build NAVARRO and CifraLab for GitHub Pages
+        env:
+          GITHUB_PAGES: "true"
+        run: bun run build
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright in an isolated temporary directory
+        run: npm install --prefix /tmp/navarro-playwright playwright
+
+      - name: Install Chromium
+        run: /tmp/navarro-playwright/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Start production preview
+        run: |
+          bun run preview --host 127.0.0.1 --port 4173 > /tmp/navarro-preview.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:4173/navarro/ > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/navarro-preview.log
+          exit 1
+
+      - name: Run synthetic browser QA
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/navarro-playwright/node_modules/playwright
+          BASE_URL: http://127.0.0.1:4173/navarro/
+          ARTIFACTS_DIR: ../artifacts
+        run: node ../scripts/browser-qa.cjs
+
+      - name: Upload browser screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: navarro-playwright-browser-qa
+          path: artifacts/
+          if-no-files-found: ignore
