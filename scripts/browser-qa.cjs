@@ -38,6 +38,11 @@ fs.mkdirSync(artifactsDir, { recursive: true });
       return Boolean(iframe?.contentDocument && iframe.contentDocument.readyState === 'complete' && iframe.contentWindow?.location.pathname.includes('/cifralab/'));
     }, null, { timeout: 20000 });
     await frame.locator('#root').waitFor({ state: 'attached', timeout: 15000 });
+    const overviewTab = frame.getByRole('button', { name: 'Visão geral', exact: true });
+    await overviewTab.waitFor({ state: 'visible', timeout: 20000 });
+    await frame.getByText('Sua biblioteca começa com um projeto', { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    const sectionNavigation = frame.locator('nav').filter({ has: overviewTab });
+    await sectionNavigation.getByRole('button', { name: 'Projetos', exact: true }).click();
     const projectForm = frame.locator('#navarro-project-name, #navarro-first-project-name').first();
     const projectBreadcrumb = frame.getByRole('navigation', { name: 'Caminho atual' });
     await Promise.race([
