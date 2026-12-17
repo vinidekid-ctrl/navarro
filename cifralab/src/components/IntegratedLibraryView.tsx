@@ -1063,7 +1063,10 @@ export function IntegratedLibraryView({
             <header className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">PROJETO / {selectedProject.kind === 'show' ? 'SHOW' : selectedProject.kind === 'band' ? text('BANDA', 'BAND') : selectedProject.kind === 'recording' ? text('GRAVAÇÃO', 'RECORDING') : selectedProject.kind === 'practice' ? text('ENSAIO', 'REHEARSAL') : text('TRABALHO', 'WORK')}</p>
-                <h3 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{selectedProject.name}</h3>
+                <div className="flex items-center gap-2 mt-1">
+                  <h3 className="text-2xl font-semibold text-[var(--studio-text)]">{selectedProject.name}</h3>
+                  <details className="relative"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: selectedProject.id, name: selectedProject.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => void moveProjectToTrash(selectedProject)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                </div>
                 <p className="text-sm text-[var(--studio-muted)] mt-1">{text('As músicas ficam organizadas em pastas. O Rider Técnico pertence ao projeto inteiro.', 'Songs are organized in collections. The technical rider belongs to the entire project.')}</p>
               </div>
               <button type="button" onClick={() => onOpenRider(selectedProject.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-4 py-2.5 text-sm font-medium">
@@ -1083,7 +1086,7 @@ export function IntegratedLibraryView({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-xs text-[var(--studio-accent)]">← {selectedProject.name}</button>
-                    <h4 className="text-xl font-semibold text-[var(--studio-text)] mt-1">{selectedProjectCollection.name}</h4>
+                    <div className="flex items-center gap-2 mt-1"><h4 className="text-xl font-semibold text-[var(--studio-text)]">{selectedProjectCollection.name}</h4><details className="relative"><summary className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: selectedProjectCollection.id, name: selectedProjectCollection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(selectedProjectCollection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></div>
                     <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Documentos CifraLab desta música', 'CifraLab documents for this song')}</p>
                   </div>
                   <button type="button" onClick={() => onCreateSong(selectedProjectCollection.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-3 py-2 text-sm font-medium">
@@ -1199,20 +1202,23 @@ export function IntegratedLibraryView({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {projectRecords.map((project) => {
-                  const folderCount = projectLinks.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').length;
+              <div className="flex flex-wrap gap-2">
+                <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder={text('Buscar projetos...', 'Search projects...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div>
+                <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
+              </div>
+              {visibleProjectRecords.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhum projeto corresponde à busca.', 'No projects match your search.')}</div> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleProjectRecords.map((project) => {
+                  const folderCount = projectLinks.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection' && !snapshot?.collections.find((collection) => collection.id === link.targetId)?.deletedAt).length;
                   const riderCount = projectLinks.filter((link) => link.subjectType === 'material' && link.relation === 'belongs_to_project' && link.targetId === project.id && projectMaterials.some((material) => material.id === link.subjectId && material.kind === 'rider')).length;
                   const kindLabel = project.kind === 'band' ? text('Banda', 'Band') : project.kind === 'show' ? 'Show' : project.kind === 'recording' ? text('Gravação', 'Recording') : project.kind === 'practice' ? text('Ensaio', 'Rehearsal') : text('Projeto', 'Project');
-                  return (
-                    <button key={project.id} type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors">
-                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p>
-                      <h4 className="font-semibold text-sm text-[var(--studio-text)] mt-1">{project.name}</h4>
-                      <p className="text-xs text-[var(--studio-muted)] mt-2">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p>
+                  return <article key={project.id} className="studio-card flex items-start justify-between gap-2 p-4 hover:border-[var(--studio-accent-border)] transition-colors">
+                    <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="min-w-0 flex-1 text-left">
+                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p>
                     </button>
-                  );
+                    <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => void moveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                  </article>;
                 })}
-              </div>
+              </div>}
             )}
           </section>
         )
@@ -1222,14 +1228,10 @@ export function IntegratedLibraryView({
             <input value={newCollectionName} onChange={(event) => setNewCollectionName(event.target.value)} placeholder={text("Nome da nova coleção", "New collection name")} className="flex-1 min-w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
             <button type="submit" disabled={!newCollectionName.trim()} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm disabled:opacity-40"><Plus className="w-4 h-4" /> {text('Criar coleção', 'Create collection')}</button>
           </form>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {snapshot?.collections.map((collection) => (
-              <button key={collection.id} type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="text-left rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]">
-                <p className="font-medium text-sm text-[var(--studio-text)]">{collection.name}</p>
-                <p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')}</p>
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-wrap gap-2"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={collectionSearch} onChange={(event) => setCollectionSearch(event.target.value)} placeholder={text('Buscar pastas...', 'Search folders...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select></div>
+          {visibleCollections.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhuma pasta encontrada.', 'No folders found.')}</div> : <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {visibleCollections.map((collection) => <article key={collection.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]"><button type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="min-w-0 flex-1 text-left"><p className="truncate font-medium text-sm text-[var(--studio-text)]">{collection.name}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')}</p></button><details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></article>)}
+          </div>}
         </section>
       ) : (
         <>
