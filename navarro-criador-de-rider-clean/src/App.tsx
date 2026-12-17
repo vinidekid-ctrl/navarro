@@ -713,7 +713,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
                         handleNavigateTarget(w.tab);
                         setShowWarningsPanel(false);
                       }}
-                      className="underline text-[var(--nv-brand)] font-semibold shrink-0"
+                      className="underline text-[var(--nv-brand-text)] font-semibold shrink-0"
                     >
                       {interfaceLanguage === 'en' ? 'Go to' : 'Ir'}
                     </button>
@@ -863,7 +863,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
           <div className="bg-[#0e1012] border border-white/12 rounded-2xl shadow-2xl w-full max-w-6xl max-h-[88vh] flex flex-col overflow-hidden">
             <div className="px-5 py-3.5 bg-[#121417] border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand)]">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)]">
                   {overlayTitles[activeOverlayPanel].eyebrow}
                 </p>
                 <h2 id="overlay-section-title" className="text-base font-bold text-zinc-100">
@@ -1077,8 +1077,8 @@ function NavarroGlobalRail({
               aria-label={label}
               aria-current={active ? 'page' : undefined}
               className={isHome
-                ? `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors md:w-full md:flex-none md:rounded-xl md:px-1 md:py-3 ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand)]' : 'text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-100'}`
-                : `flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand)]' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'}`}
+                ? `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors md:w-full md:flex-none md:rounded-xl md:px-1 md:py-3 ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-100'}`
+                : `flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'}`}
             >
               <Icon className={isHome ? "h-[19px] w-[19px]" : "h-4 w-4"} strokeWidth={active ? 2.2 : 1.8} />
               <span className={isHome ? "text-[9px] font-medium leading-none" : "whitespace-nowrap"}>{label}</span>
