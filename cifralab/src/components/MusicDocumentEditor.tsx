@@ -629,7 +629,7 @@ export function MusicDocumentEditor({
 
 
   return (
-    <div className={`music-workspace ${viewMode === 'preview' ? 'is-preview' : ''} ${activeToolPanelMode === 'identifier' || activeToolPanelMode === 'circle' ? 'has-inspector-tool' : ''} ${isInspectorOpen ? 'is-inspector-open' : ''}`}>
+    <div className={`music-workspace ${viewMode === 'preview' ? 'is-preview' : ''} ${activeToolPanelMode === 'identifier' || activeToolPanelMode === 'circle' ? 'has-inspector-tool' : ''} ${isInspectorOpen ? 'is-inspector-open' : ''}`} onKeyDown={(event) => { if (isInspectorOpen && event.key === 'Escape') { event.stopPropagation(); setIsInspectorOpen(false); } }}>
       <aside className="music-tool-rail" aria-label={isEn ? 'Document tools' : 'Ferramentas do documento'}>
         <button type="button" className="music-tool-button active" onClick={() => textareaRefs.current[0]?.focus()} title={isEn ? 'Text' : 'Texto'}><Music2 size={17} /><span>{isEn ? 'Text' : 'Texto'}</span></button>
         <button type="button" className="music-tool-button" onClick={() => setShowChordPicker(true)} title={isEn ? 'Insert chord' : 'Inserir acorde'}><Plus size={17} /><span>{isEn ? 'Chord' : 'Acorde'}</span></button>
@@ -780,8 +780,8 @@ export function MusicDocumentEditor({
       </main>
 
       {isInspectorOpen && <button type="button" className="music-inspector-backdrop" aria-label={isEn ? 'Close inspector' : 'Fechar inspetor'} onClick={() => setIsInspectorOpen(false)} />}
-      <aside id="music-document-inspector" className="music-inspector">
-        <div className="music-inspector-heading"><span>{isEn ? 'Inspector' : 'Inspetor'}</span><button type="button" className="music-inspector-close" onClick={() => setIsInspectorOpen(false)} aria-label={isEn ? 'Close inspector' : 'Fechar inspetor'}><X size={16} /></button></div>
+      <aside id="music-document-inspector" className="music-inspector" role={isInspectorOpen ? "dialog" : undefined} aria-modal={isInspectorOpen ? true : undefined} aria-labelledby="music-inspector-title">
+        <div className="music-inspector-heading"><span id="music-inspector-title">{isEn ? 'Inspector' : 'Inspetor'}</span><button type="button" className="music-inspector-close" onClick={() => setIsInspectorOpen(false)} aria-label={isEn ? 'Close inspector' : 'Fechar inspetor'}><X size={16} /></button></div>
         <div className="music-inspector-tool-tabs" role="group" aria-label={isEn ? 'Inspector tools' : 'Ferramentas do inspetor'}>
           <button type="button" className={activeToolPanelMode === 'identifier' ? 'active' : ''} aria-pressed={activeToolPanelMode === 'identifier'} onClick={() => onSelectTool(activeToolPanelMode === 'identifier' ? null : 'identifier')}>
             {isEn ? 'Chord creator' : 'Criador de acordes'}
