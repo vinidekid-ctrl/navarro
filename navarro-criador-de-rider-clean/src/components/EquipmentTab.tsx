@@ -70,7 +70,7 @@ const CONNECTOR_OPTIONS = [
 ];
 
 const inputCls =
-  'w-full px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#C94B45]/50 focus:border-[#C94B45]';
+  'w-full px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#C94B45]/50 focus:border-[#C94B45]';
 
 export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, language = 'pt' }) => {
   const label = (pt: string, en: string) => language === 'en' ? en : pt;
@@ -694,7 +694,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
             placeholder={label('Buscar nome, ID ou grupo...', 'Search name, ID or group...')}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-xs text-zinc-100 placeholder:text-zinc-500 w-48 sm:w-56 min-h-[38px]"
+            className="px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-xs text-zinc-100 placeholder:text-zinc-400 w-48 sm:w-56 min-h-[38px]"
           />
         </div>
       </div>
@@ -728,7 +728,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-zinc-400 mb-2">
                     <div className="flex items-center gap-1.5 truncate">
-                      <span className={eq.owner === 'artista' ? 'text-[#C94B45] font-semibold' : 'text-sky-400 font-semibold'}>
+                      <span className={eq.owner === 'artista' ? 'text-[#E06B64] font-semibold' : 'text-sky-400 font-semibold'}>
                         {eq.owner === 'artista' ? label('Artista / Banda', 'Artist / Band') : label('Fornecido pela casa', 'Provided by venue')}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -773,14 +773,14 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                             <span className="font-medium truncate">
                               {port.direction === 'output' ? label('Saída', 'Output') : port.direction === 'input' ? label('Entrada', 'Input') : label('Bidirecional', 'Bidirectional')} · {port.name}
                             </span>
-                            <span className="font-mono text-[11px] text-zinc-500 shrink-0 ml-2">
+                            <span className="font-mono text-[11px] text-zinc-400 shrink-0 ml-2">
                               {port.connectorType || label('Não especificado', 'Unspecified')}
                             </span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-xs text-zinc-500">{label('Sem pontos cadastrados', 'No ports registered')} </p>
+                      <p className="text-xs text-zinc-400">{label('Sem pontos cadastrados', 'No ports registered')} </p>
                     )}
                   </div>
 
@@ -797,7 +797,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                     <button
                       type="button"
                       onClick={() => handleSplitUnits(eq)}
-                      className="text-xs font-medium text-[#C94B45] hover:bg-[#321C1B] px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 min-h-[34px]"
+                      className="text-xs font-medium text-[#E06B64] hover:bg-[#321C1B] px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 min-h-[34px]"
                       title={label('Separar quantidade em unidades individuais para posicionar no palco', 'Split quantity into individual units for stage placement')}
                     >
                       <Split className="w-3.5 h-3.5" aria-hidden="true" />
@@ -838,7 +838,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                       <button
                         type="button"
                         onClick={() => openEditModal(eq)}
-                        className="p-2 text-zinc-400 hover:text-[#C94B45] hover:bg-[#1b1f24] rounded-lg transition min-h-[36px] min-w-[36px] flex items-center justify-center"
+                        className="p-2 text-zinc-400 hover:text-[#E06B64] hover:bg-[#1b1f24] rounded-lg transition min-h-[36px] min-w-[36px] flex items-center justify-center"
                         aria-label={`Editar ${eq.name}`}
                         title={label('Editar', 'Edit')}
                       >
@@ -1085,7 +1085,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                           onClick={() => syncModalDrumState(false, 0, drumMicd, drumMicCount)}
                           className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
                             !requiresPower
-                              ? 'bg-[#321C1B] border-[#C94B45] text-[#C94B45]'
+                              ? 'bg-[#321C1B] border-[#C94B45] text-[#E06B64]'
                               : 'bg-[#181b1f] border-[#2c3138] text-zinc-400 hover:text-zinc-200'
                           }`}
                         >
@@ -1142,7 +1142,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                           onClick={() => syncModalDrumState(requiresPower, powerCount, false, 0)}
                           className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
                             !drumMicd
-                              ? 'bg-[#321C1B] border-[#C94B45] text-[#C94B45]'
+                              ? 'bg-[#321C1B] border-[#C94B45] text-[#E06B64]'
                               : 'bg-[#181b1f] border-[#2c3138] text-zinc-400 hover:text-zinc-200'
                           }`}
                         >
@@ -1160,7 +1160,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                           }
                           className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
                             drumMicd
-                              ? 'bg-[#321C1B] border-[#C94B45] text-[#C94B45]'
+                              ? 'bg-[#321C1B] border-[#C94B45] text-[#E06B64]'
                               : 'bg-[#181b1f] border-[#2c3138] text-zinc-400 hover:text-zinc-200'
                           }`}
                         >
@@ -1236,7 +1236,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                       onClick={() => syncModalPowerState(false, 0)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                         !requiresPower
-                          ? 'bg-[#321C1B] border-[#C94B45] text-[#C94B45]'
+                          ? 'bg-[#321C1B] border-[#C94B45] text-[#E06B64]'
                           : 'bg-[#121417] border-[#2c3138] text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -1285,7 +1285,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                   className="p-4 rounded-xl border border-[#C94B45]/30 bg-[#181b1f] space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#C94B45]">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#E06B64]">
                       {label('Configuração do Violão', 'Guitar configuration')}
                     </h4>
                     <span className="text-[11px] text-zinc-400">
@@ -1436,7 +1436,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                     <button
                       type="button"
                       onClick={handleAddPort}
-                      className="text-xs bg-[#321C1B] hover:bg-[#432321] text-[#C94B45] font-semibold px-3 py-2 rounded-lg border border-[#C94B45]/40 transition flex items-center gap-1 shrink-0 min-h-[36px]"
+                      className="text-xs bg-[#321C1B] hover:bg-[#432321] text-[#E06B64] font-semibold px-3 py-2 rounded-lg border border-[#C94B45]/40 transition flex items-center gap-1 shrink-0 min-h-[36px]"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{label('Adicionar ponto', 'Add port')} </span>
@@ -1505,7 +1505,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                   ))}
 
                   {formData.ports.length === 0 && (
-                    <p className="text-xs text-zinc-500 py-3 text-center bg-[#181b1f] rounded-lg border border-dashed border-[#2c3138]">
+                    <p className="text-xs text-zinc-400 py-3 text-center bg-[#181b1f] rounded-lg border border-dashed border-[#2c3138]">
                       {label('Nenhum ponto de conexão definido manualmente.', 'No connection ports defined manually.')}
                     </p>
                   )}
@@ -1592,7 +1592,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                   value={newCategoryName}
                   onChange={e => setNewCategoryName(e.target.value)}
                   placeholder={label('Nova categoria (ex.: Iluminação)', 'New category (e.g. Lighting)')}
-                  className="flex-1 min-w-[160px] px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-sm text-zinc-100 placeholder:text-zinc-500"
+                  className="flex-1 min-w-[160px] px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-sm text-zinc-100 placeholder:text-zinc-400"
                 />
                 <select
                   aria-label={label("Símbolo padrão da categoria", "Default category symbol")}
