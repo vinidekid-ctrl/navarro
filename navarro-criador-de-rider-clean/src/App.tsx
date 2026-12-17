@@ -1257,7 +1257,7 @@ export default function App() {
           { type: 'NAVARRO_NAVIGATE', area: activeArea },
           window.location.origin,
         );
-        if (activeArea === 'projects') {
+        if (activeArea === 'projects' || activeArea === 'cifralab') {
           frameWindow.postMessage(
             { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
             window.location.origin,
@@ -1293,7 +1293,7 @@ export default function App() {
       { type: 'NAVARRO_NAVIGATE', area: activeArea },
       window.location.origin,
     );
-    if (activeArea === 'projects') {
+    if (activeArea === 'projects' || activeArea === 'cifralab') {
       frameWindow?.postMessage(
         { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
         window.location.origin,
@@ -1318,7 +1318,7 @@ export default function App() {
         { type: 'NAVARRO_NAVIGATE', area: activeArea },
         window.location.origin,
       );
-      if (activeArea === 'projects') {
+      if (activeArea === 'projects' || activeArea === 'cifralab') {
         frameWindow?.postMessage(
           { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
           window.location.origin,
