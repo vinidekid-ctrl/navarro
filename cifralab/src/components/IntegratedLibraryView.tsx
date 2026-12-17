@@ -99,6 +99,7 @@ function getExternalMusicUrl(material: MaterialRecord): string | null {
 
 // Stable project-ID seeding keeps default covers distinct across the first 20 active projects.
 const PROJECT_COVER_COUNT = 20;
+const PROJECT_COVER_PALETTE_VERSION = 'distinct-20';
 // Twenty deliberately distinct dominant colors; the four geometric compositions remain unchanged.
 const PROJECT_COVER_PALETTES = [
   { background: '#2457D6', ink: '#F7F2E8', accent: '#F06A5F' }, // cobalt
@@ -134,7 +135,7 @@ const stableCoverIndex = (value: string): number => {
 
 const getProjectCoverVariant = (project: ProjectRecord): number => {
   const saved = project.metadata?.coverVariant;
-  return project.metadata?.coverPaletteVersion === 'distinct-20' &&
+  return project.metadata?.coverPaletteVersion === PROJECT_COVER_PALETTE_VERSION &&
     typeof saved === 'number' && Number.isInteger(saved) && saved >= 0 && saved < PROJECT_COVER_COUNT
     ? saved
     : stableCoverIndex(project.id);
@@ -449,7 +450,7 @@ export function IntegratedLibraryView({
         if (project.deletedAt) return project;
 
         const saved = project.metadata?.coverVariant;
-        const hasCurrentPalette = project.metadata?.coverPaletteVersion === 'distinct-20' &&
+        const hasCurrentPalette = project.metadata?.coverPaletteVersion === PROJECT_COVER_PALETTE_VERSION &&
           typeof saved === 'number' && Number.isInteger(saved) &&
           saved >= 0 && saved < PROJECT_COVER_COUNT;
         let variant = hasCurrentPalette && !usedVariants.has(saved as number)
@@ -474,7 +475,7 @@ export function IntegratedLibraryView({
 
         return {
           ...project,
-          metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: 'distinct-20' },
+          metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: PROJECT_COVER_PALETTE_VERSION },
           updatedAt: now,
         };
       });
@@ -719,7 +720,7 @@ export function IntegratedLibraryView({
     await commitSnapshot((current) => current ? ({
       ...current,
       projects: current.projects.map((project) => project.id === projectId
-        ? { ...project, metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: 'distinct-20' }, updatedAt: now }
+        ? { ...project, metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: PROJECT_COVER_PALETTE_VERSION }, updatedAt: now }
         : project),
     }) : snapshot!);
     setCoverPickerTarget(null);
@@ -757,7 +758,7 @@ export function IntegratedLibraryView({
       owner: { kind: 'local', id: 'local' },
       createdAt: now,
       updatedAt: now,
-      metadata: { coverVariant: chooseAvailableProjectCoverVariant(snapshot?.projects ?? [], projectId), coverPaletteVersion: 'distinct-20' },
+      metadata: { coverVariant: chooseAvailableProjectCoverVariant(snapshot?.projects ?? [], projectId), coverPaletteVersion: PROJECT_COVER_PALETTE_VERSION },
     };
     const emptyWorkspace = migrateCifraLabWorkspace(
       { folders: [], chords: [], tablatures: [] },
