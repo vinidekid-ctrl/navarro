@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../shared/navarro-design-tokens.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -10,49 +11,49 @@
 /* NAVARRO shared semantic palette — CifraLab module */
 :root,
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --studio-bg: #191C1E;
-  --studio-surface: #181B1F;
-  --studio-subtle: #20242A;
-  --studio-raised: #24292E;
-  --studio-border: rgba(255, 255, 255, 0.10);
-  --studio-border-strong: rgba(255, 255, 255, 0.16);
-  --studio-text: #F0EEE8;
-  --studio-muted: #A1A1AA;
-  --studio-subdued: #717780;
-  --studio-accent: #C94B45;
-  --studio-accent-hover: #D65A53;
-  --studio-accent-soft: rgba(201, 75, 69, 0.14);
-  --studio-accent-border: rgba(201, 75, 69, 0.42);
-  --studio-secondary: #34D399;
-  --studio-success-soft: rgba(16, 185, 129, 0.12);
-  --studio-warning: #FBBF24;
-  --studio-danger: #F87171;
-  --studio-radius: 10px;
-  --studio-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  --studio-bg: var(--navarro-bg);
+  --studio-surface: var(--navarro-surface);
+  --studio-subtle: var(--navarro-subtle);
+  --studio-raised: var(--navarro-raised);
+  --studio-border: var(--navarro-border);
+  --studio-border-strong: var(--navarro-border-strong);
+  --studio-text: var(--navarro-text);
+  --studio-muted: var(--navarro-text-muted);
+  --studio-subdued: var(--navarro-text-subtle);
+  --studio-accent: var(--navarro-brand);
+  --studio-accent-text: var(--navarro-brand-text);
+  --studio-accent-hover: var(--navarro-brand-hover);
+  --studio-accent-soft: var(--navarro-brand-soft);
+  --studio-accent-border: var(--navarro-brand-border);
+  --studio-secondary: var(--navarro-success);
+  --studio-success-soft: var(--navarro-success-soft);
+  --studio-warning: var(--navarro-warning);
+  --studio-danger: var(--navarro-danger);
+  --studio-radius: var(--navarro-radius);
+  --studio-shadow: var(--navarro-shadow);
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
-  --studio-bg: #F2F1EE;
-  --studio-surface: #FFFFFF;
-  --studio-subtle: #F8F7F4;
-  --studio-raised: #EEECE7;
-  --studio-border: rgba(32, 35, 38, 0.12);
-  --studio-border-strong: rgba(32, 35, 38, 0.20);
-  --studio-text: #202326;
-  --studio-muted: #555D65;
-  --studio-subdued: #747B82;
-  --studio-accent: #B83F3A;
-  --studio-accent-hover: #A93632;
-  --studio-accent-soft: rgba(184, 63, 58, 0.09);
-  --studio-accent-border: rgba(184, 63, 58, 0.35);
-  --studio-secondary: #16845B;
-  --studio-success-soft: rgba(22, 132, 91, 0.09);
-  --studio-warning: #A66A0A;
-  --studio-danger: #B93838;
-  --studio-radius: 10px;
-  --studio-shadow: 0 10px 28px rgba(32, 35, 38, 0.08);
+  --studio-bg: var(--navarro-bg);
+  --studio-surface: var(--navarro-panel);
+  --studio-subtle: var(--navarro-subtle);
+  --studio-raised: var(--navarro-raised);
+  --studio-border: var(--navarro-border);
+  --studio-border-strong: var(--navarro-border-strong);
+  --studio-text: var(--navarro-text);
+  --studio-muted: var(--navarro-text-muted);
+  --studio-subdued: var(--navarro-text-subtle);
+  --studio-accent: var(--navarro-brand);
+  --studio-accent-text: var(--navarro-brand-text);
+  --studio-accent-hover: var(--navarro-brand-hover);
+  --studio-accent-soft: var(--navarro-brand-soft);
+  --studio-accent-border: var(--navarro-brand-border);
+  --studio-secondary: var(--navarro-success);
+  --studio-success-soft: var(--navarro-success-soft);
+  --studio-warning: var(--navarro-warning);
+  --studio-danger: var(--navarro-danger);
+  --studio-radius: var(--navarro-radius);
+  --studio-shadow: var(--navarro-shadow);
 }
 
 @layer base {
@@ -109,7 +110,7 @@
 }
 
 .studio-btn-accent {
-  background-color: var(--studio-accent);
+  background-color: var(--studio-accent-text);
   color: #FFFFFF;
 }
 
@@ -324,7 +325,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #b83f3a;
+  color: var(--studio-accent-text);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
