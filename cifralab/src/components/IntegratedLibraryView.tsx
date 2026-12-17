@@ -790,7 +790,6 @@ export function IntegratedLibraryView({
     try {
       await commitSnapshot((current) => {
         if (!current) return snapshot;
-        const targetCollectionIds = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId === bulkProjectTarget && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
         const otherProjectCollectionIds = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId !== bulkProjectTarget && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
         const nextLinks = current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && (link.relation === 'belongs_to_project' || (link.relation === 'in_collection' && otherProjectCollectionIds.has(link.targetId)))));
         for (const id of selectedMaterialIds) nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'belongs_to_project', targetType: 'project', targetId: bulkProjectTarget, createdAt: now });
