@@ -994,6 +994,24 @@ export function IntegratedLibraryView({
     );
   };
 
+  const renderTrashEntry = (entry: TrashEntry) => {
+    if (entry.entityType === 'material') {
+      const material = snapshot?.materials.find((item) => item.id === entry.entityId);
+      return material ? renderMaterial(material) : null;
+    }
+    if (entry.entityType === 'collection') {
+      const collection = snapshot?.collections.find((item) => item.id === entry.entityId);
+      if (!collection) return null;
+      const itemCount = entry.previousLinks.filter((link) => link.subjectType === 'material' && link.relation === 'in_collection').length;
+      return <article key={entry.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('PASTA', 'FOLDER')}</p><h3 className="font-medium text-sm text-[var(--studio-text)] mt-1">{collection.name}</h3><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(itemCount, 'documento', 'documentos', 'document', 'documents')} · {text('excluída em', 'deleted on')} {formatDate(entry.deletedAt, language)}</p></div><div className="flex gap-3"><button type="button" onClick={() => void restoreTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" />{text('Restaurar', 'Restore')}</button><button type="button" onClick={() => void permanentlyDeleteTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" />{text('Excluir definitivamente', 'Delete permanently')}</button></div></article>;
+    }
+    const project = snapshot?.projects.find((item) => item.id === entry.entityId);
+    if (!project) return null;
+    const childIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+    const itemCount = new Set(entry.previousLinks.filter((link) => link.subjectType === 'material' && ((link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && childIds.has(link.targetId)))).map((link) => link.subjectId)).size;
+    return <article key={entry.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('PROJETO', 'PROJECT')}</p><h3 className="font-medium text-sm text-[var(--studio-text)] mt-1">{project.name}</h3><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(childIds.size, 'pasta', 'pastas', 'folder', 'folders')} · {countLabel(itemCount, 'documento', 'documentos', 'document', 'documents')} · {text('excluído em', 'deleted on')} {formatDate(entry.deletedAt, language)}</p></div><div className="flex gap-3"><button type="button" onClick={() => void restoreTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" />{text('Restaurar', 'Restore')}</button><button type="button" onClick={() => void permanentlyDeleteTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" />{text('Excluir definitivamente', 'Delete permanently')}</button></div></article>;
+  };
+
   const projectRecords = (snapshot?.projects ?? []).filter((project) => !project.deletedAt);
   const visibleProjectRecords = projectRecords
     .filter((project) => `${project.name} ${project.description}`.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(projectSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
