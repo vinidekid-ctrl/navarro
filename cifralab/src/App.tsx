@@ -29,10 +29,21 @@ function StudioApp() {
     const requestedView = new URLSearchParams(window.location.search).get('navarroView');
     return requestedView === 'projects' ? 'projects' : 'song';
   });
+  const [projectContextId, setProjectContextId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
+  const [riderRefreshKey, setRiderRefreshKey] = useState(0);
 
   useEffect(() => {
     const handleGlobalNavigation = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'NAVARRO_PROJECT_CONTEXT') {
+        const projectId = typeof event.data.projectId === 'string' && event.data.projectId.trim() ? event.data.projectId : null;
+        setProjectContextId(projectId);
+        return;
+      }
+      if (event.data?.type === 'NAVARRO_RIDER_REFRESH') {
+        setRiderRefreshKey((key) => key + 1);
+        return;
+      }
       if (event.data?.type !== 'NAVARRO_NAVIGATE') return;
       if (event.data.area === 'projects') setActiveTab('projects');
       if (event.data.area === 'cifralab') setActiveTab('song');
@@ -196,6 +207,8 @@ function StudioApp() {
             {activeTab === 'projects' && (
               <IntegratedLibraryView
                 language={language}
+                projectId={projectContextId}
+                riderRefreshKey={riderRefreshKey}
                 folders={folders}
                 chords={chords}
                 tablatures={tablatures}
