@@ -45,6 +45,11 @@ fs.mkdirSync(artifactsDir, { recursive: true });
       page.setDefaultTimeout(15000);
       page.setDefaultNavigationTimeout(30000);
       const frame = page.frameLocator('iframe[title="NAVARRO — Projetos e CifraLab"]');
+      const injectAxeIntoIframe = async () => {
+        const iframe = page.frames().find((candidate) => candidate !== page.mainFrame() && candidate.url().includes('/cifralab/'));
+        if (!iframe) throw new Error('CifraLab iframe was not available for accessibility testing.');
+        await iframe.addScriptTag({ path: axePath });
+      };
 
       const capture = async (moduleName, target) => {
         await page.waitForTimeout(500);
@@ -74,7 +79,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').waitFor({ state: 'visible' });
         await frame.locator('#root').waitFor({ state: 'attached' });
         await frame.locator('main').waitFor({ state: 'visible' });
-        await frame.addScriptTag({ path: axePath });
+        await injectAxeIntoIframe();
         await capture('biblioteca', page.locator('body'));
         await auditA11y('biblioteca', viewport.name, frame.locator('body'));
 
@@ -92,7 +97,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await globalNav.getByRole('button', { name: 'CifraLab' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'detached' });
         await frame.locator('.music-document-main').waitFor({ state: 'visible' });
-        await frame.addScriptTag({ path: axePath });
+        await injectAxeIntoIframe();
         await capture('cifralab', frame.locator('body'));
         await auditA11y('cifralab', viewport.name, frame.locator('body'));
         const inspectorToggle = frame.getByRole('button', { name: 'Ajustes' });
