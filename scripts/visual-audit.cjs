@@ -65,6 +65,12 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await page.locator('.nv-app-shell').waitFor({ state: 'detached' });
         await frame.locator('.music-document-main').waitFor({ state: 'visible' });
         await capture('cifralab', frame.locator('body'));
+        const inspectorToggle = frame.getByRole('button', { name: 'Ajustes' });
+        if (await inspectorToggle.isVisible().catch(() => false)) {
+          await inspectorToggle.click();
+          await frame.locator('#document-key').waitFor({ state: 'visible' });
+          await capture('cifralab-inspector', frame.locator('body'));
+        }
       } catch (error) {
         results.push({ viewport: viewport.name, width: viewport.width, error: error.message });
         await page.screenshot({ path: path.join(artifactsDir, `failure-${viewport.name}.png`), fullPage: true }).catch(() => {});
