@@ -719,8 +719,6 @@ export function IntegratedLibraryView({
 
   const permanentlyDeleteTrashEntry = async (entry: TrashEntry) => {
     if (!snapshot) return;
-    const record = entry.entityType === 'material' ? snapshot.materials.find((item) => item.id === entry.entityId) : entry.entityType === 'collection' ? snapshot.collections.find((item) => item.id === entry.entityId) : snapshot.projects.find((item) => item.id === entry.entityId);
-    const name = entry.entityType === 'material' ? (record as MaterialRecord | undefined)?.title : (record as CollectionRecord | ProjectRecord | undefined)?.name;
     try {
       await commitSnapshot((current) => {
         if (!current) return snapshot;
