@@ -104,7 +104,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await frame.getByRole('navigation', { name: 'Caminho atual' }).getByText(songCollection, { exact: true }).waitFor({ timeout: 15000 });
     const originalSongCard = frame.locator('article').filter({ hasText: songTitle }).first();
     await originalSongCard.getByText(songTitle, { exact: true }).waitFor({ timeout: 15000 });
-    await originalSongCard.getByRole('button', { name: 'Ações do documento' }).click();
+    await originalSongCard.locator('summary[aria-label="Ações do documento"]').click();
     await originalSongCard.getByRole('button', { name: 'Duplicar documento' }).click();
     await frame.getByText(`Cópia de ${songTitle}`, { exact: true }).waitFor({ timeout: 15000 });
     await frame.getByRole('button', { name: 'Documentos', exact: true }).click();
