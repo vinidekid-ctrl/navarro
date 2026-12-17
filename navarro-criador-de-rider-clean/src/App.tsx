@@ -1464,7 +1464,8 @@ export default function App() {
   const canGoBack = navigationIndex > 0;
   const canGoForward = navigationIndex < navigationEntriesRef.current.length - 1;
   const showGlobalRail = true;
-  const projectsUrl = `${import.meta.env.BASE_URL}cifralab/`;
+  // Mount the Library before the first postMessage so project context and refresh events cannot race its initialization.
+  const projectsUrl = `${import.meta.env.BASE_URL}cifralab/?navarroView=projects`;
 
   const syncEmbeddedNavigation = () => {
     const frameWindow = projectsFrameRef.current?.contentWindow;
