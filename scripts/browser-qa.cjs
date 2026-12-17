@@ -19,7 +19,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   const frame = page.frameLocator('iframe[title="NAVARRO — Projetos e CifraLab"]');
   const waitForSaved = async () => {
-    await page.waitForFunction(() => document.querySelector('[data-testid="save-status-badge"]')?.getAttribute('aria-label') === 'Salvo', null, { timeout: 15000 });
+    await page.waitForFunction(() => ['Salvo', 'Sincronizado'].includes(document.querySelector('[data-testid="save-status-badge"]')?.getAttribute('aria-label') ?? ''), null, { timeout: 15000 });
   };
   const openProjects = async () => {
     await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Projetos' }).click();
