@@ -456,3 +456,26 @@
 :root[data-theme="light"] .nv-app-shell [class*="bg-[var(--nv-brand-soft)]/70"] > .text-sm.text-white.font-bold {
   color: var(--nv-text) !important;
 }
+
+
+/* Accessible power-socket status chips in both interface themes. */
+.nv-socket-occupied {
+  background-color: rgba(136, 19, 55, 0.50);
+  border-color: rgba(244, 63, 94, 0.40);
+  color: #fecdd3;
+}
+.nv-socket-free {
+  background-color: rgba(6, 78, 59, 0.40);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+:root[data-theme="light"] .nv-socket-occupied {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+:root[data-theme="light"] .nv-socket-free {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
