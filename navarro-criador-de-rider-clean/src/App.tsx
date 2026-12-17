@@ -1189,7 +1189,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
             </div>
           </div>
 
-          <div className="relative min-h-[300px] overflow-hidden rounded-[26px] border border-white/10 bg-[#24292E] p-5 text-[#F0EEE8]  sm:min-h-[390px] sm:p-7">
+          <div className="relative min-h-[220px] overflow-hidden rounded-[26px] border border-white/10 bg-[#24292E] p-5 text-[#F0EEE8] sm:min-h-[390px] sm:p-7">
             <div className="absolute inset-0" aria-hidden="true">
               <svg viewBox="0 0 640 520" preserveAspectRatio="xMidYMid slice" className="h-full w-full">                <rect width="640" height="520" fill="#24292E" />
                 <path d="M365 -35H670V555H250Z" fill="#B83F3A" />
@@ -1197,20 +1197,17 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
                 <circle cx="450" cy="248" r="73" fill="#24292E" />
                 <path d="M0 390L290 90L420 220L250 520H0Z" fill="#191C1E" />
                 <path d="M0 0H190L0 190Z" fill="#F0EEE8" opacity=".92" />
-                <path d="M42 440H590" stroke="#F0EEE8" strokeWidth="2" opacity=".55" />
-                <path d="M42 456H340" stroke="#F0EEE8" strokeWidth="2" opacity=".3" />
-                <text x="42" y="286" fill="#F0EEE8" fontFamily="Space Grotesk, sans-serif" fontSize="156" fontWeight="800" letterSpacing="-18">N</text>
-                <text x="46" y="322" fill="#F0EEE8" fontFamily="monospace" fontSize="13" letterSpacing="4">{language === 'en' ? 'WORK IN PROGRESS' : 'EM PROCESSO'}</text>
+                
               </svg>
             </div>
-            <div className="relative flex h-full min-h-[260px] flex-col justify-between sm:min-h-[330px]">
+            <div className="relative flex h-full min-h-[180px] flex-col justify-between sm:min-h-[330px]">
               <div className="flex items-start justify-between gap-3">
                 <span className="rounded-full border border-white/25 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.2em]">NAVARRO / 001</span>
                 <span className="font-mono text-[10px] text-[#F0EEE8]">{language === 'en' ? 'MUSIC · TOOLS · STAGE' : 'MÚSICA · FERRAMENTAS · PALCO'}</span>
               </div>
-              <div className="max-w-[240px]">
+              <div className="max-w-[280px]">
                 <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#F0EEE8]">{language === 'en' ? 'Independent by nature' : 'Independente por natureza'}</p>
-                <p className="mt-2 font-display text-4xl font-semibold leading-[0.9] tracking-[-0.07em] sm:text-5xl">{language === 'en' ? <>Make room<br />for the work.</> : <>Abra espaço<br />para criar.</>}</p>
+                <p className="mt-2 font-display text-3xl font-semibold leading-[0.92] tracking-[-0.06em] sm:text-4xl lg:text-5xl">{language === 'en' ? <>Make room<br />for the work.</> : <>Abra espaço<br />para criar.</>}</p>
               </div>
             </div>
           </div>
@@ -1249,7 +1246,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
             <button type="button" onClick={() => onNavigate('rider')} className="group flex min-h-[270px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:min-h-0">
               <div className="relative flex aspect-[2.25/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#B83F3A] p-5 text-[#F0EEE8] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
                 <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full border-[24px] border-[#191C1E] opacity-90 transition-transform duration-500 group-hover:rotate-12 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
-                <div className="absolute bottom-[-38px] left-[28%] h-44 w-28 rotate-[28deg] bg-[#F0EEE8]" aria-hidden="true" />
+                <div className="absolute bottom-[-38px] left-[58%] h-44 w-24 rotate-[28deg] bg-[#F0EEE8]" aria-hidden="true" />
                 <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'LIVE PRODUCTION' : 'PRODUÇÃO AO VIVO'}</span>
                 <div className="relative">
                   <p className="font-display text-[clamp(1.7rem,3vw,2.7rem)] font-bold leading-[0.82] tracking-[-0.04em]">{language === 'en' ? <>MAKE IT<br />LIVE.</> : <>FAÇA<br />ACONTECER.</>}</p>
