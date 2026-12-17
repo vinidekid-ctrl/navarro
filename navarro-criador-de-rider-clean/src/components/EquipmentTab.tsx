@@ -797,7 +797,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                     <button
                       type="button"
                       onClick={() => handleSplitUnits(eq)}
-                      className="text-xs font-medium text-[#E06B64] hover:bg-[#321C1B] px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 min-h-[34px]"
+                      className="text-xs font-medium text-[var(--nv-brand-text)] hover:bg-[#321C1B] px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 min-h-[34px]"
                       title={label('Separar quantidade em unidades individuais para posicionar no palco', 'Split quantity into individual units for stage placement')}
                     >
                       <Split className="w-3.5 h-3.5" aria-hidden="true" />
