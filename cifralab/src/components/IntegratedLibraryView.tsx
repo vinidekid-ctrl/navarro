@@ -650,7 +650,7 @@ export function IntegratedLibraryView({
       ...current,
       materials: current.materials.filter((item) => item.id !== material.id),
       links: current.links.filter((link) => link.subjectId !== material.id && link.targetId !== material.id),
-      trash: current.trash.filter((entry) => !(entry.entityType === 'material' && entry.entityId === material.id)),
+      trash: current.trash.filter((entry) => !(entry.entityType === 'material' && entry.entityId === material.id)).map((entry) => ({ ...entry, previousLinks: entry.previousLinks.filter((link) => link.subjectId !== material.id && link.targetId !== material.id) })),
     }) : snapshot);
   };
 
@@ -744,10 +744,15 @@ export function IntegratedLibraryView({
     try {
       await commitSnapshot((current) => {
         if (!current) return snapshot;
-        if (entry.entityType === 'material') return { ...current, materials: current.materials.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id) };
-        if (entry.entityType === 'collection') return { ...current, collections: current.collections.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id) };
+        if (entry.entityType === 'material') return { ...current, materials: current.materials.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId) })) };
+        if (entry.entityType === 'collection') return { ...current, collections: current.collections.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId) })) };
         const childCollectionIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
-        return { ...current, projects: current.projects.filter((item) => item.id !== entry.entityId), collections: current.collections.filter((item) => !childCollectionIds.has(item.id)), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)), trash: current.trash.filter((item) => item.id !== entry.id) };
+        for (const otherEntry of current.trash) {
+          if (otherEntry.entityType === 'collection') {
+            for (const link of otherEntry.previousLinks) if (link.subjectType === 'project' && link.subjectId === entry.entityId && link.relation === 'contains' && link.targetType === 'collection') childCollectionIds.add(link.targetId);
+          }
+        }
+        return { ...current, projects: current.projects.filter((item) => item.id !== entry.entityId), collections: current.collections.filter((item) => !childCollectionIds.has(item.id)), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)), trash: current.trash.filter((item) => item.id !== entry.id && !(item.entityType === 'collection' && childCollectionIds.has(item.entityId))).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)) })) };
       });
       setNotice(text('Item excluído definitivamente.', 'Item permanently deleted.'));
     } catch { /* commitSnapshot displays the storage error. */ }
