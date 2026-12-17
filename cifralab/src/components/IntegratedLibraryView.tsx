@@ -656,6 +656,140 @@ export function IntegratedLibraryView({
     }) : snapshot);
   };
 
+  const saveRename = async () => {
+    if (!renameTarget || !snapshot) return;
+    const name = renameTarget.name.trim();
+    if (!name) { setRenameError(text('Informe um nome para continuar.', 'Enter a name to continue.')); return; }
+    const normalized = name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    if (renameTarget.type === 'project') {
+      const duplicate = snapshot.projects.some((item) => !item.deletedAt && item.id !== renameTarget.id && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalized);
+      if (duplicate) { setRenameError(text('Já existe um projeto com esse nome.', 'A project with this name already exists.')); return; }
+    } else {
+      const parentIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === renameTarget.id).map((link) => link.subjectId);
+      const duplicate = snapshot.collections.some((item) => {
+        if (item.deletedAt || item.id === renameTarget.id || item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') !== normalized) return false;
+        const otherParentIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === item.id).map((link) => link.subjectId);
+        return parentIds.length === 0 ? otherParentIds.length === 0 : parentIds.some((id) => otherParentIds.includes(id));
+      });
+      if (duplicate) { setRenameError(text('Já existe uma pasta com esse nome neste projeto.', 'A folder with this name already exists in this project.')); return; }
+    }
+    const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        return renameTarget.type === 'project'
+          ? { ...current, projects: current.projects.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) }
+          : { ...current, collections: current.collections.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) };
+      });
+      setRenameTarget(null); setRenameError(null); setNotice(text('Nome atualizado.', 'Name updated.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveProjectToTrash = async (project: ProjectRecord) => {
+    if (!snapshot) return;
+    const collectionIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId);
+    const collectionIdSet = new Set(collectionIds);
+    const materialIds = new Set(snapshot.links.filter((link) => (link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && collectionIdSet.has(link.targetId))).map((link) => link.subjectId));
+    const message = text('Mover "' + project.name + '" para a Lixeira? ' + collectionIds.length + ' pasta(s) também serão movidas. Os ' + materialIds.size + ' documento(s) continuarão na Biblioteca, mas serão desvinculados deste projeto. Você poderá restaurar o projeto depois.', 'Move "' + project.name + '" to Trash? Its ' + collectionIds.length + ' folder(s) will move with it. The ' + materialIds.size + ' document(s) will remain in the Library but will be unlinked from this project. You can restore the project later.');
+    if (!globalThis.confirm(message)) return;
+    const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current || current.trash.some((entry) => entry.entityType === 'project' && entry.entityId === project.id)) return current ?? snapshot;
+        const ids = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        const previousLinks = current.links.filter((link) => (link.subjectType === 'project' && link.subjectId === project.id) || (link.targetType === 'project' && link.targetId === project.id) || (link.targetType === 'collection' && ids.has(link.targetId)));
+        const entry: TrashEntry = { id: createId('trash'), entityType: 'project', entityId: project.id, deletedAt: now, previousLinks };
+        return { ...current, projects: current.projects.map((item) => item.id === project.id ? { ...item, deletedAt: now, updatedAt: now } : item), collections: current.collections.map((item) => ids.has(item.id) ? { ...item, deletedAt: now, updatedAt: now } : item), links: current.links.filter((link) => !previousLinks.some((previous) => previous.id === link.id)), trash: [...current.trash, entry] };
+      });
+      if (selectedProjectId === project.id) { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }
+      setNotice(text('Projeto movido para a Lixeira. Os documentos foram preservados.', 'Project moved to Trash. Documents were preserved.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveCollectionToTrash = async (collection: CollectionRecord) => {
+    if (!snapshot) return;
+    const itemCount = snapshot.links.filter((link) => link.subjectType === 'material' && link.relation === 'in_collection' && link.targetId === collection.id).length;
+    if (!globalThis.confirm(text('Mover a pasta "' + collection.name + '" para a Lixeira? ' + itemCount + ' documento(s) continuarão na Biblioteca, mas deixarão de pertencer a esta pasta. A pasta poderá ser restaurada.', 'Move folder "' + collection.name + '" to Trash? Its ' + itemCount + ' document(s) will remain in the Library but will be unfiled. The folder can be restored.'))) return;
+    const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current || current.trash.some((entry) => entry.entityType === 'collection' && entry.entityId === collection.id)) return current ?? snapshot;
+        const previousLinks = current.links.filter((link) => (link.subjectType === 'project' && link.relation === 'contains' && link.targetId === collection.id) || (link.targetType === 'collection' && link.targetId === collection.id));
+        const entry: TrashEntry = { id: createId('trash'), entityType: 'collection', entityId: collection.id, deletedAt: now, previousLinks };
+        return { ...current, collections: current.collections.map((item) => item.id === collection.id ? { ...item, deletedAt: now, updatedAt: now } : item), links: current.links.filter((link) => !previousLinks.some((previous) => previous.id === link.id)), trash: [...current.trash, entry] };
+      });
+      if (selectedProjectCollectionId === collection.id) setSelectedProjectCollectionId(null);
+      setNotice(text('Pasta movida para a Lixeira. Os documentos foram preservados.', 'Folder moved to Trash. Documents were preserved.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const restoreTrashEntry = async (entry: TrashEntry) => {
+    if (!snapshot) return;
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const restoredLinks = entry.previousLinks.filter((link) => !current.links.some((existing) => existing.id === link.id));
+        if (entry.entityType === 'material') return { ...current, materials: current.materials.map((item) => item.id === entry.entityId ? { ...item, deletedAt: undefined } : item), links: [...current.links, ...restoredLinks], trash: current.trash.filter((item) => item.id !== entry.id) };
+        if (entry.entityType === 'collection') return { ...current, collections: current.collections.map((item) => item.id === entry.entityId ? { ...item, deletedAt: undefined } : item), links: [...current.links, ...restoredLinks], trash: current.trash.filter((item) => item.id !== entry.id) };
+        const childCollectionIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        return { ...current, projects: current.projects.map((item) => item.id === entry.entityId ? { ...item, deletedAt: undefined } : item), collections: current.collections.map((item) => childCollectionIds.has(item.id) ? { ...item, deletedAt: undefined } : item), links: [...current.links, ...restoredLinks], trash: current.trash.filter((item) => item.id !== entry.id) };
+      });
+      setNotice(text('Item restaurado.', 'Item restored.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const permanentlyDeleteTrashEntry = async (entry: TrashEntry) => {
+    if (!snapshot) return;
+    const record = entry.entityType === 'material' ? snapshot.materials.find((item) => item.id === entry.entityId) : entry.entityType === 'collection' ? snapshot.collections.find((item) => item.id === entry.entityId) : snapshot.projects.find((item) => item.id === entry.entityId);
+    const name = entry.entityType === 'material' ? (record as MaterialRecord | undefined)?.title : (record as CollectionRecord | ProjectRecord | undefined)?.name;
+    if (!globalThis.confirm(text('Excluir definitivamente "' + (name ?? 'item') + '"? Esta ação não poderá ser desfeita.', 'Permanently delete "' + (name ?? 'item') + '"? This cannot be undone.'))) return;
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        if (entry.entityType === 'material') return { ...current, materials: current.materials.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id) };
+        if (entry.entityType === 'collection') return { ...current, collections: current.collections.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id) };
+        const childCollectionIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        return { ...current, projects: current.projects.filter((item) => item.id !== entry.entityId), collections: current.collections.filter((item) => !childCollectionIds.has(item.id)), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)), trash: current.trash.filter((item) => item.id !== entry.id) };
+      });
+      setNotice(text('Item excluído definitivamente.', 'Item permanently deleted.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveSelectedToCollection = async () => {
+    if (!snapshot || !bulkCollectionTarget || selectedMaterialIds.length === 0) return;
+    const ids = new Set(selectedMaterialIds); const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => current ? ({ ...current, links: [...current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && link.relation === 'in_collection')), ...selectedMaterialIds.map((id) => ({ id: createId('link'), subjectType: 'material' as const, subjectId: id, relation: 'in_collection' as const, targetType: 'collection' as const, targetId: bulkCollectionTarget, createdAt: now }))] }) : snapshot);
+      setSelectedMaterialIds([]); setBulkCollectionTarget(''); setNotice(text('Documentos movidos para a pasta.', 'Documents moved to folder.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveSelectedToProject = async () => {
+    if (!snapshot || !bulkProjectTarget || selectedMaterialIds.length === 0) return;
+    const ids = new Set(selectedMaterialIds); const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => current ? ({ ...current, links: [...current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && link.relation === 'belongs_to_project')), ...selectedMaterialIds.map((id) => ({ id: createId('link'), subjectType: 'material' as const, subjectId: id, relation: 'belongs_to_project' as const, targetType: 'project' as const, targetId: bulkProjectTarget, createdAt: now }))] }) : snapshot);
+      setSelectedMaterialIds([]); setBulkProjectTarget(''); setNotice(text('Documentos movidos para o projeto.', 'Documents moved to project.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveSelectedToTrash = async () => {
+    if (!snapshot || selectedMaterialIds.length === 0) return;
+    if (!globalThis.confirm(text('Mover ' + selectedMaterialIds.length + ' documento(s) para a Lixeira? Você poderá restaurá-los depois.', 'Move ' + selectedMaterialIds.length + ' document(s) to Trash? You can restore them later.'))) return;
+    const now = new Date().toISOString(); const ids = new Set(selectedMaterialIds);
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const entries = current.materials.filter((item) => ids.has(item.id) && !item.deletedAt).map((item) => { const previousLinks = current.links.filter((link) => link.subjectType === 'material' && link.subjectId === item.id); return { id: createId('trash'), entityType: 'material' as const, entityId: item.id, deletedAt: now, previousLinks }; });
+        const removedLinkIds = new Set(entries.flatMap((entry) => entry.previousLinks.map((link) => link.id)));
+        return { ...current, materials: current.materials.map((item) => ids.has(item.id) ? { ...item, deletedAt: now } : item), links: current.links.filter((link) => !removedLinkIds.has(link.id)), trash: [...current.trash, ...entries] };
+      });
+      setSelectedMaterialIds([]); setNotice(text('Documentos movidos para a Lixeira.', 'Documents moved to Trash.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const toggleMaterialSelection = (materialId: string) => { setSelectedMaterialIds((current) => current.includes(materialId) ? current.filter((id) => id !== materialId) : [...current, materialId]); };
+
   const openMaterial = (material: MaterialRecord, collectionId?: string) => {
     if (material.kind === 'song') onOpenSong(material, collectionId);
   };
