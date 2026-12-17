@@ -26,8 +26,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout
+      - name: Checkout selected NAVARRO source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ contains(github.event.head_commit.message, '[deploy-visual-audit]') && 'design/navarro-visual-audit-dec17' || 'main' }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
