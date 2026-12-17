@@ -30,7 +30,7 @@ interface MusicDocumentEditorProps {
   t: TranslationBundle;
   language: LanguageCode;
   material: MaterialRecord | null;
-  onSaved: (material: MaterialRecord) => void;
+  onSaved: (material: MaterialRecord) => void | Promise<void>;
   onNewSong: () => void;
   onBackToLibrary: () => void;
   tablatures: SavedTablature[];
@@ -254,7 +254,7 @@ export function MusicDocumentEditor({
       const savedRecord = saved.materials.find((item) => item.id === id);
       if (!savedRecord) throw new Error(isEn ? 'The document was not saved.' : 'O documento não foi gravado.');
       materialIdRef.current = id;
-      onSavedRef.current(savedRecord);
+      await onSavedRef.current(savedRecord);
       setDirty(false);
       setStatus('saved');
       return true;
