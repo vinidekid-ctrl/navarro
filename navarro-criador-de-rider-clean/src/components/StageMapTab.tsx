@@ -1897,7 +1897,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
               data-testid="empty-start-chooser"
               className="absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none"
             >
-              <div className="pointer-events-auto max-h-[calc(100%-5rem)] overflow-y-auto overscroll-contain bg-[#121417]/95 border border-white/12 rounded-2xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 space-y-4 backdrop-blur-md">
+              <div className="pointer-events-auto max-h-[calc(100%_-_5rem)] overflow-y-auto overscroll-contain bg-[#121417]/95 border border-white/12 rounded-2xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 space-y-4 backdrop-blur-md">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)]">
