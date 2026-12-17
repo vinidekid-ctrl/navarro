@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Eye, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
+import { Eye, ExternalLink, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { MaterialRecord, WorkspaceSnapshot } from '../../../shared/domain';
 import { migrateCifraLabWorkspace } from '../../../shared/domain';
