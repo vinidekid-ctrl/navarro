@@ -210,7 +210,8 @@ export function MusicDocumentEditor({
 
   const saveDocument = useCallback(async () => {
     const store = storeRef.current;
-    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim())) return true;
+    if (!store || !ready) return false;
+    if (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim()) return true;
     if (externalMusicUrl.trim()) {
       try {
         const parsedUrl = new URL(externalMusicUrl.trim());
