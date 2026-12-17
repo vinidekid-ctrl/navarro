@@ -678,8 +678,8 @@ export function MusicDocumentEditor({
 
       <main className="music-document-main">
         <div className="music-document-toolbar">
-          <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-[var(--studio-muted)]">NAVARRO / {isEn ? 'MUSIC DOCUMENT' : 'DOCUMENTO MUSICAL'}</div>
+          <div className="min-w-[130px] sm:min-w-0">
+            <div className="text-[9px] uppercase tracking-[0.1em] text-[var(--studio-muted)] sm:text-[10px] sm:tracking-[0.16em]"><span className="hidden sm:inline">NAVARRO / </span>{isEn ? 'MUSIC DOCUMENT' : 'DOCUMENTO MUSICAL'}</div>
             <div className="text-xs text-[var(--studio-muted)] mt-1" aria-live="polite">{statusLabel}</div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
