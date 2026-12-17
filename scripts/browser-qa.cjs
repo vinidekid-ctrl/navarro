@@ -14,7 +14,9 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   page.setDefaultTimeout(12000);
   page.setDefaultNavigationTimeout(25000);
   const pageErrors = [];
+  const consoleErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   const frame = page.frameLocator('iframe[title="NAVARRO — Projetos e CifraLab"]');
   const waitForSaved = async () => {
     await page.waitForFunction(() => document.querySelector('[data-testid="save-status-badge"]')?.getAttribute('aria-label') === 'Salvo', null, { timeout: 15000 });
@@ -40,7 +42,14 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
   try {
     process.stdout.write('Opening NAVARRO preview...\\n');
-    await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    process.stdout.write(`Preview response: ${response?.status()} ${page.url()}\\n`);
+    await page.waitForTimeout(1000);
+    if (!(await page.getByTestId('navarro-global-navigation').count())) {
+      process.stdout.write(`Initial page text: ${(await page.locator('body').innerText()).slice(0, 1200)}\\n`);
+      process.stdout.write(`Console errors: ${consoleErrors.join(' | ')}\\n`);
+      await page.screenshot({ path: path.join(artifactsDir, 'navarro-browser-load-failure.png'), fullPage: true });
+    }
     await page.getByTestId('navarro-global-navigation').waitFor();
     await openProjects();
     process.stdout.write('Library opened. Creating first synthetic project...\\n');
@@ -114,6 +123,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
     await page.screenshot({ path: path.join(artifactsDir, 'navarro-project-rider-sync.png'), fullPage: true });
     assert.deepEqual(pageErrors, [], `Browser page errors: ${pageErrors.join('; ')}`);
+    assert.deepEqual(consoleErrors, [], `Browser console errors: ${consoleErrors.join('; ')}`);
     process.stdout.write(JSON.stringify({ result: 'PASS', projectA, projectB, isolatedProjectRiders: persisted.riders.length, browserHistory: 'PASS', librarySynchronization: 'PASS', pageErrors }, null, 2) + '\\n');
   } finally {
     await context.close();
