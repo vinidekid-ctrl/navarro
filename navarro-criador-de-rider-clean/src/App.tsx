@@ -342,8 +342,12 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
       .then(async (saved) => {
         if (cancelled) return;
         if (saved) {
+          if (!saved.showDetails || typeof saved.showDetails !== 'object' || !Array.isArray(saved.equipments)) {
+            throw new Error('O Rider salvo para este projeto não passou pela validação estrutural.');
+          }
           skipInitialPersistenceRef.current = false;
-          setHistory(createHistoryStore(normalizeImportedRiderState(saved as Partial<RiderState>)));
+          const savedState = saved as Partial<RiderState> & Pick<RiderState, 'showDetails' | 'equipments'>;
+          setHistory(createHistoryStore(normalizeImportedRiderState(savedState)));
           setSaveStatus('saved');
           return;
         }
