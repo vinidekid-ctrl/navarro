@@ -522,6 +522,30 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
     }));
   };
 
+  const handleSave = useCallback(async () => {
+    setSaveStatus('saving');
+    try {
+      if (projectId) {
+        const store = new IndexedDbWorkspaceStore();
+        try {
+          await store.saveProjectRider(projectId, state as unknown as Record<string, unknown>);
+          // Keep the legacy key as a recoverable copy for older beta builds.
+          saveRiderState(state, undefined, riderStorageKey);
+          window.top?.postMessage({ type: 'NAVARRO_RIDER_SAVED', projectId }, window.location.origin);
+        } finally {
+          await store.close();
+        }
+      } else if (!saveRiderState(state, undefined, riderStorageKey)) {
+        throw new Error('Não foi possível salvar o Rider neste navegador.');
+      }
+      setSaveStatus('saved');
+      setStatusBanner(interfaceLanguage === 'en' ? 'Rider saved successfully.' : 'Rider salvo na Biblioteca.');
+    } catch (cause) {
+      setSaveStatus('error');
+      setStatusBanner(cause instanceof Error ? cause.message : (interfaceLanguage === 'en' ? 'Could not save the Rider.' : 'Não foi possível salvar o Rider.'));
+    }
+  }, [projectId, state, riderStorageKey, interfaceLanguage]);
+
   const warnings = collectRiderWarnings(state);
   const getWarningCopy = (warning: (typeof warnings)[number]) => {
     if (interfaceLanguage !== 'en') {
@@ -617,6 +641,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
         equipmentsCount={state.equipments.length}
         connectionsCount={state.connections.length}
         saveStatus={saveStatus}
+        onSave={() => { void handleSave(); }}
         projectLinked={Boolean(projectId)}
         warnings={warnings}
         canUndo={canUndo}
@@ -713,7 +738,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
                         handleNavigateTarget(w.tab);
                         setShowWarningsPanel(false);
                       }}
-                      className="underline text-[var(--nv-brand)] font-semibold shrink-0"
+                      className="underline text-[var(--nv-brand-text)] font-semibold shrink-0"
                     >
                       {interfaceLanguage === 'en' ? 'Go to' : 'Ir'}
                     </button>
@@ -863,7 +888,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
           <div className="bg-[#0e1012] border border-white/12 rounded-2xl shadow-2xl w-full max-w-6xl max-h-[88vh] flex flex-col overflow-hidden">
             <div className="px-5 py-3.5 bg-[#121417] border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand)]">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)]">
                   {overlayTitles[activeOverlayPanel].eyebrow}
                 </p>
                 <h2 id="overlay-section-title" className="text-base font-bold text-zinc-100">
@@ -1077,8 +1102,8 @@ function NavarroGlobalRail({
               aria-label={label}
               aria-current={active ? 'page' : undefined}
               className={isHome
-                ? `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors md:w-full md:flex-none md:rounded-xl md:px-1 md:py-3 ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand)]' : 'text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-100'}`
-                : `flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand)]' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'}`}
+                ? `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors md:w-full md:flex-none md:rounded-xl md:px-1 md:py-3 ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-[var(--nv-text-subtle)] hover:bg-white/[0.05] hover:text-zinc-100'}`
+                : `flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'}`}
             >
               <Icon className={isHome ? "h-[19px] w-[19px]" : "h-4 w-4"} strokeWidth={active ? 2.2 : 1.8} />
               <span className={isHome ? "text-[9px] font-medium leading-none" : "whitespace-nowrap"}>{label}</span>
@@ -1162,7 +1187,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
   return (
     <main className="nv-home ml-0 min-h-screen overflow-x-hidden bg-[var(--nv-bg)] pb-[92px] text-[var(--nv-text)] md:ml-[76px] md:pb-0">
       <div className="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col px-5 py-6 sm:px-8 sm:py-9 xl:px-12">
-        <header className="mb-9 flex items-center justify-between gap-4 border-b border-[var(--nv-border)] pb-5">
+        <header className="mb-6 flex items-center justify-between gap-4 border-b border-[var(--nv-border)] pb-4 sm:mb-9 sm:pb-5">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--nv-brand-border)] bg-[var(--nv-brand-soft)] font-display text-xl font-bold tracking-[-0.12em] text-[var(--nv-brand)]">N</span>
             <div>
@@ -1173,13 +1198,13 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
 
         {showWelcome && <section aria-labelledby="navarro-home-title" className="grid gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-stretch lg:gap-10">
           <div className="flex min-h-[330px] flex-col justify-center py-2 sm:min-h-[390px] lg:py-8">
-                <h1 id="navarro-home-title" className="max-w-[760px] font-display text-[clamp(2.8rem,6.1vw,5.9rem)] font-semibold leading-[0.94] tracking-[-0.04em]">
+                <h1 id="navarro-home-title" className="max-w-[760px] font-display text-[clamp(2.45rem,6.1vw,5.9rem)] font-semibold leading-[0.94] tracking-[-0.04em]">
               {language === 'en' ? <>Ideas in motion<span className="text-[var(--nv-brand)]">.</span><br />Music in progress<span className="text-[var(--nv-brand)]">.</span></> : <>Ideias em movimento<span className="text-[var(--nv-brand)]">.</span><br />Música em construção<span className="text-[var(--nv-brand)]">.</span></>}
             </h1>
-            <p className="mt-6 max-w-xl text-sm leading-7 text-[var(--nv-text-muted)] sm:text-base">
+            <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--nv-text-muted)] sm:mt-6 sm:leading-7 sm:text-base">
               {language === 'en' ? 'A place to write, organize your material, and prepare for the stage.' : 'Um lugar para compor, organizar materiais e preparar o que acontece antes de subir ao palco.'}
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
               <button type="button" onClick={() => onNavigate('projects')} className="nv-button-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)]">
                 {language === 'en' ? 'Open projects' : 'Abrir projetos'} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1189,42 +1214,39 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
             </div>
           </div>
 
-          <div className="relative min-h-[300px] overflow-hidden rounded-[26px] border border-white/10 bg-[#24292E] p-5 text-[#F0EEE8]  sm:min-h-[390px] sm:p-7">
+          <div className="relative min-h-[220px] overflow-hidden rounded-[26px] border border-white/10 bg-[#24292E] p-5 text-[#F0EEE8] sm:min-h-[390px] sm:p-7">
             <div className="absolute inset-0" aria-hidden="true">
               <svg viewBox="0 0 640 520" preserveAspectRatio="xMidYMid slice" className="h-full w-full">                <rect width="640" height="520" fill="#24292E" />
                 <path d="M365 -35H670V555H250Z" fill="#B83F3A" />
-                <circle cx="450" cy="248" r="118" fill="#6B9E82" />
-                <circle cx="450" cy="248" r="73" fill="#24292E" />
+                <circle cx="560" cy="248" r="100" fill="#6B9E82" />
+                <circle cx="560" cy="248" r="60" fill="#24292E" />
                 <path d="M0 390L290 90L420 220L250 520H0Z" fill="#191C1E" />
                 <path d="M0 0H190L0 190Z" fill="#F0EEE8" opacity=".92" />
-                <path d="M42 440H590" stroke="#F0EEE8" strokeWidth="2" opacity=".55" />
-                <path d="M42 456H340" stroke="#F0EEE8" strokeWidth="2" opacity=".3" />
-                <text x="42" y="286" fill="#F0EEE8" fontFamily="Space Grotesk, sans-serif" fontSize="156" fontWeight="800" letterSpacing="-18">N</text>
-                <text x="46" y="322" fill="#F0EEE8" fontFamily="monospace" fontSize="13" letterSpacing="4">{language === 'en' ? 'WORK IN PROGRESS' : 'EM PROCESSO'}</text>
+                
               </svg>
             </div>
-            <div className="relative flex h-full min-h-[260px] flex-col justify-between sm:min-h-[330px]">
+            <div className="relative flex h-full min-h-[180px] flex-col justify-between sm:min-h-[330px]">
               <div className="flex items-start justify-between gap-3">
                 <span className="rounded-full border border-white/25 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.2em]">NAVARRO / 001</span>
                 <span className="font-mono text-[10px] text-[#F0EEE8]">{language === 'en' ? 'MUSIC · TOOLS · STAGE' : 'MÚSICA · FERRAMENTAS · PALCO'}</span>
               </div>
-              <div className="max-w-[240px]">
+              <div className="max-w-[280px]">
                 <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#F0EEE8]">{language === 'en' ? 'Independent by nature' : 'Independente por natureza'}</p>
-                <p className="mt-2 font-display text-4xl font-semibold leading-[0.9] tracking-[-0.07em] sm:text-5xl">{language === 'en' ? <>Make room<br />for the work.</> : <>Abra espaço<br />para criar.</>}</p>
+                <p className="mt-2 font-display text-3xl font-semibold leading-[0.92] tracking-[-0.06em] sm:text-4xl lg:text-5xl">{language === 'en' ? <>Make room<br />for the work.</> : <>Abra espaço<br />para criar.</>}</p>
               </div>
             </div>
           </div>
         </section>}
 
-        <section aria-labelledby="navarro-workspaces-heading" className="mt-8 sm:mt-10">
+        <section aria-labelledby="navarro-workspaces-heading" className="mt-6 sm:mt-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h2 id="navarro-workspaces-heading" className="font-display text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">{language === 'en' ? 'Tools to make it happen.' : 'Ferramentas para fazer acontecer.'}</h2>
+                <h2 id="navarro-workspaces-heading" className="font-display text-lg font-semibold tracking-[-0.04em] sm:text-3xl">{language === 'en' ? 'Tools to make it happen.' : 'Ferramentas para fazer acontecer.'}</h2>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:min-h-[min(66vh,620px)] md:grid-cols-2 md:grid-rows-2 md:items-stretch">
-            <button type="button" onClick={() => onNavigate('projects')} className="group flex min-h-[360px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:row-span-2">
+            <button type="button" onClick={() => onNavigate('projects')} className="group flex min-h-[320px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:row-span-2">
               <div className="relative flex aspect-[1.8/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#E8E4DA] p-5 text-[#202326] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
                 <div className="absolute inset-x-0 top-[43%] h-px bg-[#202326]/35" aria-hidden="true" />
                 <div className="absolute left-[43%] top-0 h-full w-px bg-[#202326]/35" aria-hidden="true" />
@@ -1248,8 +1270,8 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
 
             <button type="button" onClick={() => onNavigate('rider')} className="group flex min-h-[270px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:min-h-0">
               <div className="relative flex aspect-[2.25/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#B83F3A] p-5 text-[#F0EEE8] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
-                <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full border-[24px] border-[#191C1E] opacity-90 transition-transform duration-500 group-hover:rotate-12 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
-                <div className="absolute bottom-[-38px] left-[28%] h-44 w-28 rotate-[28deg] bg-[#F0EEE8]" aria-hidden="true" />
+                <div className="absolute -right-16 -top-12 h-40 w-40 rounded-full border-[20px] border-[#191C1E] opacity-90 transition-transform duration-500 group-hover:rotate-12 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
+                <div className="absolute bottom-[-38px] left-[78%] h-44 w-16 rotate-[28deg] bg-[#F0EEE8]" aria-hidden="true" />
                 <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'LIVE PRODUCTION' : 'PRODUÇÃO AO VIVO'}</span>
                 <div className="relative">
                   <p className="font-display text-[clamp(1.7rem,3vw,2.7rem)] font-bold leading-[0.82] tracking-[-0.04em]">{language === 'en' ? <>MAKE IT<br />LIVE.</> : <>FAÇA<br />ACONTECER.</>}</p>
@@ -1268,10 +1290,10 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
 
             <button type="button" onClick={() => onNavigate('cifralab')} className="group flex min-h-[270px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:min-h-0">
               <div className="relative flex aspect-[2.25/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#6B9E82] p-5 text-[#17211B] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
-                <div className="absolute -right-8 -top-8 h-56 w-56 rounded-full border-[2px] border-[#17211B]/70" aria-hidden="true" />
-                <div className="absolute right-5 top-5 h-40 w-40 rounded-full border-[18px] border-[#17211B] transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
-                <div className="absolute right-[4.15rem] top-[4.15rem] h-14 w-14 rounded-full bg-[#F0EEE8]" aria-hidden="true" />
-                <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'COMPOSITION LAB' : 'LABORATÓRIO DE COMPOSIÇÃO'}</span>
+                <div className="absolute -right-14 -top-8 h-40 w-40 rounded-full border-[2px] border-[#17211B]/70" aria-hidden="true" />
+                <div className="absolute right-0 top-7 h-28 w-28 rounded-full border-[12px] border-[#17211B] transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
+                <div className="absolute right-[2.25rem] top-[2.25rem] h-9 w-9 rounded-full bg-[#F0EEE8]" aria-hidden="true" />
+                <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'COMPOSITION STUDIO' : 'ESTÚDIO DE COMPOSIÇÃO'}</span>
                 <div className="relative">
                   <p className="font-display text-[clamp(1.7rem,3vw,2.7rem)] font-bold leading-[0.82] tracking-[-0.04em]">{language === 'en' ? <>FIND THE<br />TONE.</> : <>ENCONTRE<br />O TOM.</>}</p>
                   <p className="mt-3 font-mono text-[9px] font-bold uppercase tracking-[0.18em]">{language === 'en' ? 'Harmony · Chords · Tabs' : 'Harmonia · Acordes · Tablaturas'}</p>

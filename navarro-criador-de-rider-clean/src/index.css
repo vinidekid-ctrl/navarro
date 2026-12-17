@@ -1,55 +1,56 @@
 @import "tailwindcss";
+@import "../../shared/navarro-design-tokens.css";
 
 /* NAVARRO semantic design tokens. Keep product identity separate from status and signal colors. */
 :root,
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --nv-bg: #191C1E;
-  --nv-surface-1: #121417;
-  --nv-surface-2: #181B1F;
-  --nv-surface-3: #20242A;
-  --nv-surface-raised: #24292E;
-  --nv-text: #F0EEE8;
-  --nv-text-muted: #A1A1AA;
-  --nv-text-subtle: #717780;
-  --nv-border: rgba(255, 255, 255, 0.10);
-  --nv-border-strong: rgba(255, 255, 255, 0.16);
-  --nv-brand: #C94B45;
-  --nv-brand-hover: #D65A53;
-  --nv-brand-soft: rgba(201, 75, 69, 0.14);
-  --nv-brand-border: rgba(201, 75, 69, 0.42);
-  --nv-success: #34D399;
-  --nv-success-soft: rgba(16, 185, 129, 0.12);
-  --nv-warning: #FBBF24;
-  --nv-danger: #F87171;
-  --nv-focus: rgba(201, 75, 69, 0.55);
-  --nv-scrollbar: rgba(255, 255, 255, 0.14);
-  --nv-scrollbar-hover: rgba(255, 255, 255, 0.24);
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-surface);
+  --nv-surface-3: var(--navarro-subtle);
+  --nv-surface-raised: var(--navarro-raised);
+  --nv-text: var(--navarro-text);
+  --nv-text-muted: var(--navarro-text-muted);
+  --nv-text-subtle: var(--navarro-text-subtle);
+  --nv-border: var(--navarro-border);
+  --nv-border-strong: var(--navarro-border-strong);
+  --nv-brand: var(--navarro-brand);
+  --nv-brand-text: var(--navarro-brand-text);
+  --nv-brand-hover: var(--navarro-brand-hover);
+  --nv-brand-soft: var(--navarro-brand-soft);
+  --nv-brand-border: var(--navarro-brand-border);
+  --nv-success: var(--navarro-success);
+  --nv-success-soft: var(--navarro-success-soft);
+  --nv-warning: var(--navarro-warning);
+  --nv-danger: var(--navarro-danger);
+  --nv-focus: var(--navarro-focus);
+  --nv-scrollbar: var(--navarro-scrollbar);
+  --nv-scrollbar-hover: var(--navarro-scrollbar-hover);
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
-  --nv-bg: #F2F1EE;
-  --nv-surface-1: #FFFFFF;
-  --nv-surface-2: #F8F7F4;
-  --nv-surface-3: #EEECE7;
-  --nv-surface-raised: #FFFFFF;
-  --nv-text: #202326;
-  --nv-text-muted: #555D65;
-  --nv-text-subtle: #747B82;
-  --nv-border: rgba(32, 35, 38, 0.12);
-  --nv-border-strong: rgba(32, 35, 38, 0.2);
-  --nv-brand: #B83F3A;
-  --nv-brand-hover: #A93632;
-  --nv-brand-soft: rgba(184, 63, 58, 0.09);
-  --nv-brand-border: rgba(184, 63, 58, 0.35);
-  --nv-success: #16845B;
-  --nv-success-soft: rgba(22, 132, 91, 0.09);
-  --nv-warning: #A66A0A;
-  --nv-danger: #B93838;
-  --nv-focus: rgba(184, 63, 58, 0.5);
-  --nv-scrollbar: rgba(32, 35, 38, 0.2);
-  --nv-scrollbar-hover: rgba(32, 35, 38, 0.34);
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-subtle);
+  --nv-surface-3: var(--navarro-raised);
+  --nv-surface-raised: var(--navarro-panel);
+  --nv-text: var(--navarro-text);
+  --nv-text-muted: var(--navarro-text-muted);
+  --nv-text-subtle: var(--navarro-text-subtle);
+  --nv-border: var(--navarro-border);
+  --nv-border-strong: var(--navarro-border-strong);
+  --nv-brand: var(--navarro-brand);
+  --nv-brand-text: var(--navarro-brand-text);
+  --nv-brand-hover: var(--navarro-brand-hover);
+  --nv-brand-soft: var(--navarro-brand-soft);
+  --nv-brand-border: var(--navarro-brand-border);
+  --nv-success: var(--navarro-success);
+  --nv-success-soft: var(--navarro-success-soft);
+  --nv-warning: var(--navarro-warning);
+  --nv-danger: var(--navarro-danger);
+  --nv-focus: var(--navarro-focus);
+  --nv-scrollbar: var(--navarro-scrollbar);
+  --nv-scrollbar-hover: var(--navarro-scrollbar-hover);
 }
 
 @layer base {
@@ -211,7 +212,7 @@
     border-color: var(--nv-border-strong);
   }
   .nv-eyebrow {
-    color: var(--nv-brand);
+    color: var(--nv-brand-text);
     font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.12em;
@@ -275,11 +276,11 @@
 
 /* Accessible light-theme bridge for legacy dark utility surfaces. */
 :root[data-theme="light"] {
-  --nv-bg: #F2F1EE;
-  --nv-surface-1: #FFFFFF;
-  --nv-surface-2: #F8F7F4;
-  --nv-surface-3: #EEECE7;
-  --nv-surface-raised: #FFFFFF;
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-subtle);
+  --nv-surface-3: var(--navarro-raised);
+  --nv-surface-raised: var(--navarro-panel);
 }
 :root[data-theme="light"] .nv-workbench {
   background-color: var(--nv-bg);
@@ -372,16 +373,17 @@
 /* Theme is scoped to the live app shell as well as the document root, so
    embedded app contexts and the editor canvas resolve the same palette. */
 .nv-app-shell[data-theme="light"] {
-  --nv-bg: #F2F1EE;
-  --nv-surface-1: #FFFFFF;
-  --nv-surface-2: #F8F7F4;
-  --nv-surface-3: #EEECE7;
-  --nv-surface-raised: #FFFFFF;
-  --nv-text: #202326;
-  --nv-text-muted: #555D65;
-  --nv-text-subtle: #747B82;
-  --nv-border: rgba(32, 35, 38, 0.12);
-  --nv-border-strong: rgba(32, 35, 38, 0.2);
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-subtle);
+  --nv-surface-3: var(--navarro-raised);
+  --nv-surface-raised: var(--navarro-panel);
+  --nv-text: var(--navarro-text);
+  --nv-text-muted: var(--navarro-text-muted);
+  --nv-text-subtle: var(--navarro-text-subtle);
+  --nv-border: var(--navarro-border);
+  --nv-border-strong: var(--navarro-border-strong);
+  --nv-brand-text: var(--navarro-brand-text);
 }
 .nv-app-shell[data-theme="light"] .nv-app-header,
 .nv-app-shell[data-theme="light"] .nv-inspector {
@@ -448,4 +450,93 @@
 }
 .nv-app-shell[data-theme="light"] .nv-toolbar button {
   color: var(--nv-text) !important;
+}
+
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-[var(--nv-brand-soft)]/70"] > .text-sm.text-white.font-bold {
+  color: var(--nv-text) !important;
+}
+
+
+/* Accessible power-socket status chips in both interface themes. */
+.nv-socket-occupied {
+  background-color: rgba(136, 19, 55, 0.50);
+  border-color: rgba(244, 63, 94, 0.40);
+  color: #fecdd3;
+}
+.nv-socket-free {
+  background-color: rgba(6, 78, 59, 0.40);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+:root[data-theme="light"] .nv-socket-occupied {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+:root[data-theme="light"] .nv-socket-free {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+
+/* Contrast refinements for populated Rider states. */
+:root[data-theme="dark"] .nv-app-shell [class*="text-zinc-500"] {
+  color: var(--nv-text-subtle) !important;
+}
+
+.nv-app-shell [class*="border-[var(--nv-brand)]"] > .tabular-nums.text-zinc-300 {
+  color: #FFFFFF !important;
+}
+
+:root[data-theme="light"] .nv-app-shell .text-amber-300 {
+  color: var(--nv-warning) !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-rose-950"] {
+  background-color: #FFF1F2 !important;
+  border-color: #FECDD3 !important;
+  color: #9F1239 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-emerald-950"] {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
+
+
+/* Final contrast pass for populated Rider states (root and app-shell themes). */
+.nv-app-shell [class*="border-[var(--nv-brand)]"] > span.tabular-nums.text-\[9px\] {
+  color: #FFFFFF !important;
+}
+
+:root[data-theme="dark"] .nv-app-shell [class*="text-[var(--nv-brand-text)]"],
+.nv-app-shell[data-theme="dark"] [class*="text-[var(--nv-brand-text)]"] {
+  color: #E06B64 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="text-[var(--nv-brand-text)]"],
+.nv-app-shell[data-theme="light"] [class*="text-[var(--nv-brand-text)]"] {
+  color: #A93632 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell .text-amber-300,
+.nv-app-shell[data-theme="light"] .text-amber-300 {
+  color: #8A5700 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-rose-950"],
+.nv-app-shell[data-theme="light"] [class*="bg-rose-950"] {
+  background-color: #FFF1F2 !important;
+  border-color: #FECDD3 !important;
+  color: #9F1239 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-emerald-950"],
+.nv-app-shell[data-theme="light"] [class*="bg-emerald-950"] {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
 }

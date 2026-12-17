@@ -11,6 +11,13 @@ export function getGridStepTicks(subdivision: 4 | 8 | 16 | 32 | 64): number {
   return 64 / subdivision;
 }
 
+/** Converts stored 1/64-whole-note ticks to the duration selector denominator. */
+export function getDurationDenominator(durationTicks: number, fallbackSubdivision: 4 | 8 | 16 | 32 | 64): 1 | 2 | 4 | 8 | 16 | 32 | 64 {
+  const safeTicks = Number.isFinite(durationTicks) && durationTicks > 0 ? durationTicks : getGridStepTicks(fallbackSubdivision);
+  const denominator = 64 / Math.max(1, Math.min(64, Math.round(safeTicks)));
+  return ([1, 2, 4, 8, 16, 32, 64].includes(denominator) ? denominator : fallbackSubdivision) as 1 | 2 | 4 | 8 | 16 | 32 | 64;
+}
+
 /** Converts legacy quarter-note slots to the 1/64 timeline without dropping notes. */
 export function migrateLegacyTabSteps(legacySteps: TabStep[], stringCount: 4 | 5 | 6): TabStep[] {
   const tickCount = Math.max(64, Math.min(2048, legacySteps.length * 16));

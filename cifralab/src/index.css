@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../shared/navarro-design-tokens.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -10,49 +11,49 @@
 /* NAVARRO shared semantic palette — CifraLab module */
 :root,
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --studio-bg: #191C1E;
-  --studio-surface: #181B1F;
-  --studio-subtle: #20242A;
-  --studio-raised: #24292E;
-  --studio-border: rgba(255, 255, 255, 0.10);
-  --studio-border-strong: rgba(255, 255, 255, 0.16);
-  --studio-text: #F0EEE8;
-  --studio-muted: #A1A1AA;
-  --studio-subdued: #717780;
-  --studio-accent: #C94B45;
-  --studio-accent-hover: #D65A53;
-  --studio-accent-soft: rgba(201, 75, 69, 0.14);
-  --studio-accent-border: rgba(201, 75, 69, 0.42);
-  --studio-secondary: #34D399;
-  --studio-success-soft: rgba(16, 185, 129, 0.12);
-  --studio-warning: #FBBF24;
-  --studio-danger: #F87171;
-  --studio-radius: 10px;
-  --studio-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  --studio-bg: var(--navarro-bg);
+  --studio-surface: var(--navarro-surface);
+  --studio-subtle: var(--navarro-subtle);
+  --studio-raised: var(--navarro-raised);
+  --studio-border: var(--navarro-border);
+  --studio-border-strong: var(--navarro-border-strong);
+  --studio-text: var(--navarro-text);
+  --studio-muted: var(--navarro-text-muted);
+  --studio-subdued: var(--navarro-text-subtle);
+  --studio-accent: var(--navarro-brand);
+  --studio-accent-text: var(--navarro-brand-text);
+  --studio-accent-hover: var(--navarro-brand-hover);
+  --studio-accent-soft: var(--navarro-brand-soft);
+  --studio-accent-border: var(--navarro-brand-border);
+  --studio-secondary: var(--navarro-success);
+  --studio-success-soft: var(--navarro-success-soft);
+  --studio-warning: var(--navarro-warning);
+  --studio-danger: var(--navarro-danger);
+  --studio-radius: var(--navarro-radius);
+  --studio-shadow: var(--navarro-shadow);
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
-  --studio-bg: #F2F1EE;
-  --studio-surface: #FFFFFF;
-  --studio-subtle: #F8F7F4;
-  --studio-raised: #EEECE7;
-  --studio-border: rgba(32, 35, 38, 0.12);
-  --studio-border-strong: rgba(32, 35, 38, 0.20);
-  --studio-text: #202326;
-  --studio-muted: #555D65;
-  --studio-subdued: #747B82;
-  --studio-accent: #B83F3A;
-  --studio-accent-hover: #A93632;
-  --studio-accent-soft: rgba(184, 63, 58, 0.09);
-  --studio-accent-border: rgba(184, 63, 58, 0.35);
-  --studio-secondary: #16845B;
-  --studio-success-soft: rgba(22, 132, 91, 0.09);
-  --studio-warning: #A66A0A;
-  --studio-danger: #B93838;
-  --studio-radius: 10px;
-  --studio-shadow: 0 10px 28px rgba(32, 35, 38, 0.08);
+  --studio-bg: var(--navarro-bg);
+  --studio-surface: var(--navarro-panel);
+  --studio-subtle: var(--navarro-subtle);
+  --studio-raised: var(--navarro-raised);
+  --studio-border: var(--navarro-border);
+  --studio-border-strong: var(--navarro-border-strong);
+  --studio-text: var(--navarro-text);
+  --studio-muted: var(--navarro-text-muted);
+  --studio-subdued: var(--navarro-text-subtle);
+  --studio-accent: var(--navarro-brand);
+  --studio-accent-text: var(--navarro-brand-text);
+  --studio-accent-hover: var(--navarro-brand-hover);
+  --studio-accent-soft: var(--navarro-brand-soft);
+  --studio-accent-border: var(--navarro-brand-border);
+  --studio-secondary: var(--navarro-success);
+  --studio-success-soft: var(--navarro-success-soft);
+  --studio-warning: var(--navarro-warning);
+  --studio-danger: var(--navarro-danger);
+  --studio-radius: var(--navarro-radius);
+  --studio-shadow: var(--navarro-shadow);
 }
 
 @layer base {
@@ -179,7 +180,7 @@
 .music-tool-button:hover,
 .music-tool-button.active {
   background: var(--studio-accent-soft);
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
 }
 .music-tool-letter {
   display: grid;
@@ -234,7 +235,7 @@
   font-variant-numeric: tabular-nums;
 }
 .music-font-controls button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; }
-.music-font-controls button:hover { background: var(--studio-subtle); color: var(--studio-accent); }
+.music-font-controls button:hover { background: var(--studio-subtle); color: var(--studio-accent-text); }
 .music-font-controls span { min-width: 18px; text-align: center; }
 .music-document-scroll {
   overflow: auto;
@@ -309,7 +310,7 @@
   white-space: pre;
   tab-size: 4;
 }
-.music-page-lyrics textarea::placeholder { color: #a4a4a4; }
+.music-page-lyrics textarea::placeholder { color: #666D74; }
 .music-page-lyrics textarea::selection { background: rgba(201, 75, 69, .2); }
 .music-chord-overlay {
   position: absolute;
@@ -324,7 +325,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #b83f3a;
+  color: var(--studio-accent-text);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -348,7 +349,7 @@
   left: 66px;
   display: flex;
   justify-content: space-between;
-  color: #999;
+  color: #666D74;
   font-size: 9px;
   letter-spacing: .12em;
 }
@@ -381,7 +382,7 @@
   color: var(--studio-text);
   font-size: 12px;
 }
-.music-insert-popover button:hover { color: var(--studio-accent); }
+.music-insert-popover button:hover { color: var(--studio-accent-text); }
 .music-embedded-block {
   width: 100%;
   margin: 16px 0;
@@ -425,12 +426,29 @@
   gap: 0;
   padding: 0 14px;
 }
+.music-inspector-toggle,
+.music-inspector-close,
+.music-inspector-backdrop { display: none; }
 .music-inspector-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 15px 0 12px;
   border-bottom: 1px solid var(--studio-border);
   font-size: 12px;
   font-weight: 700;
 }
+.music-inspector-close {
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--studio-border);
+  border-radius: 7px;
+  color: var(--studio-muted);
+}
+.music-inspector-close:hover { background: var(--studio-subtle); color: var(--studio-text); }
+.music-workspace.is-preview .music-inspector-toggle { display: none; }
 .music-inspector section {
   padding: 14px 0;
   border-bottom: 1px solid var(--studio-border);
@@ -456,6 +474,31 @@
 @media (max-width: 1050px) {
   .music-workspace { grid-template-columns: 66px minmax(0, 1fr); }
   .music-inspector { display: none; }
+  .music-inspector-toggle { display: inline-flex; }
+  .music-inspector-close { display: grid; }
+  .music-inspector-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 0;
+    border: 0;
+    background: rgba(0, 0, 0, .62);
+    cursor: pointer;
+  }
+  .music-workspace.is-inspector-open .music-inspector {
+    display: flex;
+    position: fixed;
+    z-index: 41;
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: min(360px, calc(100vw - 16px));
+    max-height: none;
+    overflow: auto;
+    background: var(--studio-surface);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .42);
+  }
 }
 @media (max-width: 680px) {
   .music-workspace { grid-template-columns: 1fr; gap: 8px; }
@@ -666,7 +709,7 @@
 .music-inspector-tool-tabs button.active {
   border-color: var(--studio-accent-border);
   background: var(--studio-accent-soft);
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
 }
 .music-inspector-tool-content {
   min-width: 0;

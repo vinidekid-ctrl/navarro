@@ -1,13 +1,14 @@
-name: NAVARRO — Browser QA (Playwright)
+name: NAVARRO — Browser QA (Playwright, Rider save and persistence)
 
 on:
   push:
-    branches: [feat/project-rider-storage-navigation-clean-20261217]
+    branches: [feat/project-rider-storage-navigation-clean-20261217, design/navarro-visual-audit-dec17]
     paths:
       - "navarro-criador-de-rider-clean/**"
       - "cifralab/**"
       - "shared/**"
       - "scripts/browser-qa.cjs"
+      - "scripts/visual-audit.cjs"
       - ".github/workflows/browser-qa.yml"
   pull_request:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - "cifralab/**"
       - "shared/**"
       - "scripts/browser-qa.cjs"
+      - "scripts/visual-audit.cjs"
       - ".github/workflows/browser-qa.yml"
   workflow_dispatch:
 
@@ -24,7 +26,7 @@ permissions:
 
 jobs:
   browser-qa:
-    name: Chromium — project Rider isolation and navigation history
+    name: Chromium — Rider save, project isolation and navigation history
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,7 +52,7 @@ jobs:
           node-version: 22
 
       - name: Install Playwright in an isolated temporary directory
-        run: npm install --prefix /tmp/navarro-playwright playwright
+        run: npm install --prefix /tmp/navarro-playwright playwright axe-core
 
       - name: Install Chromium
         run: /tmp/navarro-playwright/node_modules/.bin/playwright install --with-deps chromium
@@ -89,4 +91,19 @@ jobs:
         with:
           name: navarro-playwright-browser-qa
           path: navarro-criador-de-rider-clean/artifacts/
+          if-no-files-found: ignore
+
+      - name: Capture responsive visual audit
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/navarro-playwright/node_modules/playwright
+          BASE_URL: http://127.0.0.1:4173/
+          VISUAL_ARTIFACTS_DIR: visual-audit
+        run: node ../scripts/visual-audit.cjs
+
+      - name: Upload responsive visual audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: navarro-responsive-visual-audit
+          path: navarro-criador-de-rider-clean/visual-audit/
           if-no-files-found: ignore

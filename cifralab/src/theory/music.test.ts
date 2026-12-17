@@ -4,7 +4,7 @@ import { identifyChords, suggestNextChords } from './chordIdentifier';
 import { CIRCLE_OF_FIFTHS } from './circleOfFifths';
 import { getChordLibraryVoicings, searchChordLibrary } from './chordLibrary';
 import { GUITAR_TUNINGS, BASS_TUNINGS, fretsToMidi } from './notes';
-import { createEmptyTabSteps, exportTabToAscii, tabStepToMidi } from './tablature';
+import { createEmptyTabSteps, exportTabToAscii, getDurationDenominator, getGridStepTicks, tabStepToMidi } from './tablature';
 
 test('identifies standard open C major chord on guitar', () => {
   const guitar = GUITAR_TUNINGS[0];
@@ -98,4 +98,17 @@ test('Tablature MIDI extraction and ASCII export work accurately', () => {
   assert.ok(ascii.includes('Teste Riff'));
   assert.ok(ascii.includes('e |'));
   assert.ok(ascii.includes('E |'));
+});
+
+
+test('tablature duration selector maps stored note lengths to readable denominators', () => {
+  assert.equal(getDurationDenominator(64, 16), 1);
+  assert.equal(getDurationDenominator(32, 16), 2);
+  assert.equal(getDurationDenominator(16, 16), 4);
+  assert.equal(getDurationDenominator(8, 16), 8);
+  assert.equal(getDurationDenominator(4, 16), 16);
+  assert.equal(getDurationDenominator(2, 16), 32);
+  assert.equal(getDurationDenominator(1, 16), 64);
+  assert.equal(getDurationDenominator(0, 16), 16);
+  assert.equal(getGridStepTicks(64), 1);
 });

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Eye, FileDown, FilePlus2, Minus, Music2, Plus, Save, X } from 'lucide-react';
+import { Eye, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { MaterialRecord, WorkspaceSnapshot } from '../../../shared/domain';
 import { migrateCifraLabWorkspace } from '../../../shared/domain';
@@ -124,6 +124,7 @@ export function MusicDocumentEditor({
   const [timeSignature, setTimeSignature] = useState(initial.timeSignature);
   const [fontSize, setFontSize] = useState(initial.fontSize);
   const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [showChordPicker, setShowChordPicker] = useState(false);
   const [chordSearch, setChordSearch] = useState('');
@@ -132,10 +133,50 @@ export function MusicDocumentEditor({
   const [dirty, setDirty] = useState(false);
   const [ready, setReady] = useState(false);
   const storeRef = useRef<IndexedDbWorkspaceStore | null>(null);
+  const inspectorRef = useRef<HTMLElement | null>(null);
+  const inspectorToggleRef = useRef<HTMLButtonElement | null>(null);
   const materialIdRef = useRef(material?.id ?? null);
   const textareaRefs = useRef<Array<HTMLTextAreaElement | null>>([]);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
+
+  useEffect(() => {
+    if (!isInspectorOpen) return;
+    const dialog = inspectorRef.current;
+    if (!dialog) return;
+    const getFocusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+    getFocusable()[0]?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setIsInspectorOpen(false);
+        inspectorToggleRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isInspectorOpen]);
 
   useEffect(() => {
     const store = new IndexedDbWorkspaceStore();
@@ -628,7 +669,7 @@ export function MusicDocumentEditor({
 
 
   return (
-    <div className={`music-workspace ${viewMode === 'preview' ? 'is-preview' : ''} ${activeToolPanelMode === 'identifier' || activeToolPanelMode === 'circle' ? 'has-inspector-tool' : ''}`}>
+    <div className={`music-workspace ${viewMode === 'preview' ? 'is-preview' : ''} ${activeToolPanelMode === 'identifier' || activeToolPanelMode === 'circle' ? 'has-inspector-tool' : ''} ${isInspectorOpen ? 'is-inspector-open' : ''}`}>
       <aside className="music-tool-rail" aria-label={isEn ? 'Document tools' : 'Ferramentas do documento'}>
         <button type="button" className="music-tool-button active" onClick={() => textareaRefs.current[0]?.focus()} title={isEn ? 'Text' : 'Texto'}><Music2 size={17} /><span>{isEn ? 'Text' : 'Texto'}</span></button>
         <button type="button" className="music-tool-button" onClick={() => setShowChordPicker(true)} title={isEn ? 'Insert chord' : 'Inserir acorde'}><Plus size={17} /><span>{isEn ? 'Chord' : 'Acorde'}</span></button>
@@ -637,12 +678,13 @@ export function MusicDocumentEditor({
 
       <main className="music-document-main">
         <div className="music-document-toolbar">
-          <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-[var(--studio-muted)]">NAVARRO / {isEn ? 'MUSIC DOCUMENT' : 'DOCUMENTO MUSICAL'}</div>
+          <div className="min-w-[130px] sm:min-w-0">
+            <div className="text-[9px] uppercase tracking-[0.1em] text-[var(--studio-muted)] sm:text-[10px] sm:tracking-[0.16em]"><span className="hidden sm:inline">NAVARRO / </span>{isEn ? 'MUSIC DOCUMENT' : 'DOCUMENTO MUSICAL'}</div>
             <div className="text-xs text-[var(--studio-muted)] mt-1" aria-live="polite">{statusLabel}</div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={() => setViewMode((mode) => mode === 'edit' ? 'preview' : 'edit')} className="music-toolbar-button" aria-pressed={viewMode === 'preview'}><Eye size={15} />{viewMode === 'edit' ? (isEn ? 'Preview' : 'Prévia') : (isEn ? 'Edit' : 'Edição')}</button>
+            <button type="button" onClick={() => setIsInspectorOpen((open) => !open)} className="music-toolbar-button music-inspector-toggle" ref={inspectorToggleRef} aria-expanded={isInspectorOpen} aria-controls="music-document-inspector"><SlidersHorizontal size={15} />{isEn ? 'Inspector' : 'Ajustes'}</button>
             {viewMode === 'edit' && <div className="music-font-controls" aria-label={isEn ? 'Document font size' : 'Tamanho da fonte'}><button type="button" onClick={() => { setFontSize((size) => Math.max(9, size - 1)); markDirty(); }} aria-label={isEn ? 'Decrease font size' : 'Diminuir fonte'}><Minus size={14} /></button><span>{fontSize}</span><button type="button" onClick={() => { setFontSize((size) => Math.min(24, size + 1)); markDirty(); }} aria-label={isEn ? 'Increase font size' : 'Aumentar fonte'}><Plus size={14} /></button></div>}
             <button type="button" onClick={onNewSong} className="music-toolbar-button"><FilePlus2 size={15} />{isEn ? 'New' : 'Novo'}</button>
             {viewMode === 'preview' && <div className="flex items-center gap-2 text-xs rounded-lg border border-[var(--studio-border)] px-2 py-1"><label className="flex items-center gap-1.5"><input type="checkbox" checked={showChordDiagrams} onChange={(event) => setShowChordDiagrams(event.target.checked)} />{isEn ? 'Chord shapes' : 'Formas dos acordes'}</label><select aria-label={isEn ? 'Chord diagram position' : 'Posição dos diagramas'} value={chordDiagramsPosition} onChange={(event) => setChordDiagramsPosition(event.target.value as 'start' | 'end')}><option value="start">{isEn ? 'At beginning' : 'No início'}</option><option value="end">{isEn ? 'At end' : 'No final'}</option></select></div>}
@@ -777,8 +819,9 @@ export function MusicDocumentEditor({
         {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
       </main>
 
-      <aside className="music-inspector">
-        <div className="music-inspector-heading">{isEn ? 'Inspector' : 'Inspetor'}</div>
+      {isInspectorOpen && <button type="button" className="music-inspector-backdrop" aria-label={isEn ? 'Close inspector' : 'Fechar inspetor'} onClick={() => setIsInspectorOpen(false)} />}
+      <aside id="music-document-inspector" className="music-inspector" ref={inspectorRef} tabIndex={-1} role={isInspectorOpen ? "dialog" : undefined} aria-modal={isInspectorOpen ? true : undefined} aria-labelledby="music-inspector-title">
+        <div className="music-inspector-heading"><span id="music-inspector-title">{isEn ? 'Inspector' : 'Inspetor'}</span><button type="button" className="music-inspector-close" onClick={() => setIsInspectorOpen(false)} aria-label={isEn ? 'Close inspector' : 'Fechar inspetor'}><X size={16} /></button></div>
         <div className="music-inspector-tool-tabs" role="group" aria-label={isEn ? 'Inspector tools' : 'Ferramentas do inspetor'}>
           <button type="button" className={activeToolPanelMode === 'identifier' ? 'active' : ''} aria-pressed={activeToolPanelMode === 'identifier'} onClick={() => onSelectTool(activeToolPanelMode === 'identifier' ? null : 'identifier')}>
             {isEn ? 'Chord creator' : 'Criador de acordes'}

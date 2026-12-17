@@ -23,7 +23,7 @@ interface CablingTabProps {
 }
 
 const inputCls =
-  'w-full px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[var(--nv-brand)]/50 focus:border-[var(--nv-brand)]';
+  'w-full px-3 py-2 bg-[#1b1f24] border border-[#2c3138] rounded-lg text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[var(--nv-brand)]/50 focus:border-[var(--nv-brand)]';
 
 export const CablingTab: React.FC<CablingTabProps> = ({ state, setState, language = 'pt' }) => {
   const label = (pt: string, en: string) => language === 'en' ? en : pt;
@@ -345,7 +345,7 @@ export const CablingTab: React.FC<CablingTabProps> = ({ state, setState, languag
                         {srcPort ? (
                           <span>
                             {srcPort.name}{' '}
-                            <span className="font-mono text-zinc-500">({srcPort.connectorType || 'Não esp.'})</span>
+                            <span className="font-mono text-zinc-400">({srcPort.connectorType || 'Não esp.'})</span>
                           </span>
                         ) : (
                           <span className="text-rose-400 font-semibold">{label('Ponto ausente', 'Missing port')} </span>
@@ -358,7 +358,7 @@ export const CablingTab: React.FC<CablingTabProps> = ({ state, setState, languag
                         {dstPort ? (
                           <span>
                             {dstPort.name}{' '}
-                            <span className="font-mono text-zinc-500">({dstPort.connectorType || 'Não esp.'})</span>
+                            <span className="font-mono text-zinc-400">({dstPort.connectorType || 'Não esp.'})</span>
                           </span>
                         ) : (
                           <span className="text-rose-400 font-semibold">{label('Ponto ausente', 'Missing port')} </span>

@@ -25,6 +25,7 @@ import {
   createEmptyTabSteps,
   exportTabToAscii,
   getGridStepTicks,
+  getDurationDenominator,
   getMeasureTicks,
   migrateLegacyTabSteps,
   normalizeTabCell,
@@ -549,8 +550,7 @@ export function TablatureEditorView({
           </div>
 
           {/* Quick Techniques & Measure Controls */}
-          {(!embedded || showAdvanced) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--studio-border)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--studio-border)]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-[var(--studio-muted)] mr-1">
                   {t.tablature.techniquesLabel}
@@ -597,8 +597,7 @@ export function TablatureEditorView({
                   {t.tablature.measureBtn}
                 </button>
               </div>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Interactive Tablature Grid */}
@@ -656,7 +655,13 @@ export function TablatureEditorView({
                         <input
                           type="text"
                           value={step.cells[rowIdx] ?? ''}
-                          onFocus={() => setFocusedCell({ stepIdx, rowIdx })}
+                          onFocus={() => {
+                            setFocusedCell({ stepIdx, rowIdx });
+                            if (step.cells[rowIdx]) {
+                              const durationTicks = step.durationTicks?.[rowIdx] ?? gridStepTicks;
+                              setSelectedDuration(getDurationDenominator(durationTicks, subdivision));
+                            }
+                          }}
                           onChange={(e) => handleCellChange(stepIdx, rowIdx, e.target.value)}
                           aria-label={`Corda ${label} tempo ${stepIdx + 1}`}
                           placeholder="-"

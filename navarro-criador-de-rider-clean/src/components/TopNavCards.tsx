@@ -139,7 +139,7 @@ export const TopNavCards: React.FC<TopNavCardsProps> = ({
             onPointerCancel={clearLongPress}
             className={`group rounded-xl min-h-[44px] min-w-[52px] sm:min-w-[60px] px-3.5 py-2 border transition flex items-center justify-center ${
               isActive
-                ? 'bg-[var(--nv-brand-soft)] border-[var(--nv-brand)] text-[var(--nv-brand)] shadow-sm ring-1 ring-[var(--nv-brand)]/30'
+                ? 'bg-[var(--nv-brand-soft)] border-[var(--nv-brand)] text-[var(--nv-brand-text)] shadow-sm ring-1 ring-[var(--nv-brand)]/30'
                 : 'bg-[#14171a] hover:bg-[#1b1f24] border-white/10 text-zinc-300 hover:text-white hover:border-white/20'
             }`}
           >
@@ -157,7 +157,7 @@ export const TopNavCards: React.FC<TopNavCardsProps> = ({
           <div className="text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 whitespace-nowrap">
             <span>{tooltip.title}</span>
             {tooltip.count !== undefined && (
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[var(--nv-brand)] tabular-nums">
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[var(--nv-brand-text)] tabular-nums">
                 {tooltip.count}
               </span>
             )}

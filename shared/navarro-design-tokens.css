@@ -1,0 +1,71 @@
+/* NAVARRO shared visual tokens.
+   Modules may map these primitives to different layouts and component roles. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navarro-bg: #191C1E;
+  --navarro-panel: #121417;
+  --navarro-surface: #181B1F;
+  --navarro-subtle: #20242A;
+  --navarro-raised: #24292E;
+  --navarro-text: #F0EEE8;
+  --navarro-text-muted: #A1A1AA;
+  --navarro-text-subtle: #8C949C;
+  --navarro-border: rgba(255, 255, 255, 0.10);
+  --navarro-border-strong: rgba(255, 255, 255, 0.16);
+  --navarro-brand: #C94B45;
+  --navarro-brand-text: #E06B64;
+  --navarro-brand-hover: #D65A53;
+  --navarro-brand-soft: rgba(201, 75, 69, 0.14);
+  --navarro-brand-border: rgba(201, 75, 69, 0.42);
+  --navarro-success: #34D399;
+  --navarro-success-soft: rgba(16, 185, 129, 0.12);
+  --navarro-warning: #FBBF24;
+  --navarro-danger: #F87171;
+  --navarro-focus: rgba(201, 75, 69, 0.55);
+  --navarro-scrollbar: rgba(255, 255, 255, 0.14);
+  --navarro-scrollbar-hover: rgba(255, 255, 255, 0.24);
+  --navarro-radius: 10px;
+  --navarro-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --navarro-bg: #F2F1EE;
+  --navarro-panel: #FFFFFF;
+  --navarro-surface: #FFFFFF;
+  --navarro-subtle: #F8F7F4;
+  --navarro-raised: #EEECE7;
+  --navarro-text: #202326;
+  --navarro-text-muted: #555D65;
+  --navarro-text-subtle: #666D74;
+  --navarro-border: rgba(32, 35, 38, 0.12);
+  --navarro-border-strong: rgba(32, 35, 38, 0.20);
+  --navarro-brand: #B83F3A;
+  --navarro-brand-text: #A93632;
+  --navarro-brand-hover: #A93632;
+  --navarro-brand-soft: rgba(184, 63, 58, 0.09);
+  --navarro-brand-border: rgba(184, 63, 58, 0.35);
+  --navarro-success: #16845B;
+  --navarro-success-soft: rgba(22, 132, 91, 0.09);
+  --navarro-warning: #8A5700;
+  --navarro-danger: #B93838;
+  --navarro-focus: rgba(184, 63, 58, 0.5);
+  --navarro-scrollbar: rgba(32, 35, 38, 0.20);
+  --navarro-scrollbar-hover: rgba(32, 35, 38, 0.34);
+  --navarro-radius: 10px;
+  --navarro-shadow: 0 10px 28px rgba(32, 35, 38, 0.08);
+}
+
+/* Respect system motion preferences across all NAVARRO modules. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

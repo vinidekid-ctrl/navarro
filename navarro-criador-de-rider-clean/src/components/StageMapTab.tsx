@@ -1897,13 +1897,13 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
               data-testid="empty-start-chooser"
               className="absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none"
             >
-              <div className="pointer-events-auto bg-[#121417]/95 border border-white/12 rounded-2xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 space-y-4 backdrop-blur-md">
+              <div className="pointer-events-auto max-h-[calc(100%_-_8rem)] overflow-y-auto overscroll-contain bg-[#121417]/95 border border-white/12 rounded-2xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 space-y-4 backdrop-blur-md">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand)]">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)]">
                       {language === 'en' ? 'NEW STAGE PROJECT' : 'NOVO PROJETO DE PALCO'}
                     </p>
-                    <h3 className="text-base sm:text-lg font-bold text-white mt-0.5">
+                    <h3 className="text-base sm:text-lg font-bold text-[var(--nv-text)] mt-0.5">
                       {label('Escolha como começar seu rider técnico', 'Choose how to start your technical rider')}
                     </h3>
                     <p className="text-xs text-zinc-400 mt-0.5">
@@ -1930,7 +1930,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[var(--nv-brand)] text-white flex items-center justify-center">
                       <LayoutTemplate className="w-4.5 h-4.5" aria-hidden="true" />
                     </div>
-                    <div className="text-sm font-bold text-white">{label('Biblioteca de modelos', 'Template library')} </div>
+                    <div className="text-sm font-bold text-[var(--nv-brand-text)]">{label('Biblioteca de modelos', 'Template library')} </div>
                     <p className="text-[11px] text-zinc-300 leading-relaxed">
                       20 formações prontas (solo, rock, eletrônica e mais) ou seus modelos salvos.
                     </p>
@@ -1945,7 +1945,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[#232830] text-zinc-100 flex items-center justify-center">
                       <FilePlus2 className="w-4.5 h-4.5" aria-hidden="true" />
                     </div>
-                    <div className="text-sm font-bold text-white">{label('Começar do zero', 'Start from scratch')} </div>
+                    <div className="text-sm font-bold text-[var(--nv-text)]">{label('Começar do zero', 'Start from scratch')} </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
                       {label('Palco em branco para adicionar instrumentos, tomadas e cabos manualmente.', 'Start with a blank stage and add instruments, outlets and cables manually.')}
                     </p>
@@ -1960,7 +1960,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[#232830] text-sky-400 flex items-center justify-center">
                       <Upload className="w-4.5 h-4.5" aria-hidden="true" />
                     </div>
-                    <div className="text-sm font-bold text-white">{label('Importar meu modelo', 'Import my template')} </div>
+                    <div className="text-sm font-bold text-[var(--nv-text)]">{label('Importar meu modelo', 'Import my template')} </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
                       {label('Abra um rider ou modelo JSON salvo anteriormente no seu computador.', 'Open a rider or JSON template previously saved on your computer.')}
                     </p>
@@ -2004,7 +2004,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
               setZoom(1);
               setPanOffset({ x: 0, y: 0 });
             }}
-            className="px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--nv-brand)] hover:text-white hover:bg-white/10 transition flex items-center gap-1"
+            className="px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--nv-brand-text)] hover:text-white hover:bg-white/10 transition flex items-center gap-1"
             title={label('Ajustar zoom e centralizar palco', 'Fit zoom and center stage')}
           >
             <Maximize2 className="w-3 h-3" />
@@ -2027,7 +2027,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
             onClick={onOpenRightPanel}
             className="absolute right-12 top-11 z-30 bg-[#14171a]/95 hover:bg-[#1c2026] border border-[var(--nv-brand)]/50 text-zinc-100 rounded-lg px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 shadow-xl"
           >
-            <PanelRightOpen className="w-3.5 h-3.5 text-[var(--nv-brand)]" />
+            <PanelRightOpen className="w-3.5 h-3.5 text-[var(--nv-brand-text)]" />
             <span>
               {selectedEquipment?.name ||
                 selectedArea?.label ||
@@ -2182,7 +2182,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <div className="min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--nv-brand)] block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--nv-brand-text)] block">
                     {label('Editar conexão', 'Edit connection')}
                   </span>
                   <h4 className="font-bold text-xs text-white truncate">
@@ -2527,7 +2527,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                 >
                   <div className="flex items-center justify-between text-xs font-semibold text-white">
                     <span>{cand.sourcePort.name} ({cand.sourcePort.connectorType})</span>
-                    <span className="text-[var(--nv-brand)] group-hover:translate-x-1 transition-transform">→</span>
+                    <span className="text-[var(--nv-brand-text)] group-hover:translate-x-1 transition-transform">→</span>
                     <span>{cand.destPort.name} ({cand.destPort.connectorType})</span>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-zinc-400">
@@ -3018,7 +3018,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                         className="w-full h-full"
                       />
                     </div>
-                    <span className="text-xs font-semibold text-white group-hover:text-[var(--nv-brand)]">
+                    <span className="text-xs font-semibold text-white group-hover:text-[var(--nv-brand-text)]">
                       {preset.label}
                     </span>
                     <span className="text-[10px] text-zinc-400 leading-tight">

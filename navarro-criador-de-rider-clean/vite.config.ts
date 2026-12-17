@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: process.env.GITHUB_PAGES === 'true' ? '/navarro/' : '/',
+    base: process.env.GITHUB_PAGES === 'true' ? (process.env.GITHUB_PAGES_BASE || '/navarro/') : '/',
     plugins: [
       react(),
       tailwindcss(),

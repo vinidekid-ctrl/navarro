@@ -337,7 +337,7 @@ export const HouseInfraTab: React.FC<HouseInfraTabProps> = ({ state, setState, l
                         className={
                           usage.availableCount === 0
                             ? 'text-rose-300 font-semibold'
-                            : 'text-amber-300'
+                            : 'text-[var(--nv-warning)]'
                         }
                       >
                         {usage.occupiedCount}/{usage.total} oc. · {usage.availableCount} liv.
@@ -367,8 +367,8 @@ export const HouseInfraTab: React.FC<HouseInfraTabProps> = ({ state, setState, l
                           key={port.id}
                           className={`px-2 py-0.5 rounded border font-mono ${
                             occupiedBy
-                              ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
-                              : 'bg-emerald-950/40 border-emerald-500/35 text-emerald-300'
+                              ? 'nv-socket-occupied'
+                              : 'nv-socket-free'
                           }`}
                         >
                           {port.name}: {occupiedBy ? `Ocupada (${dstEq?.name || 'Equip.'})` : 'Livre'}
