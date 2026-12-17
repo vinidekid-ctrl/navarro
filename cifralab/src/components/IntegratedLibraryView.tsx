@@ -1086,9 +1086,12 @@ export function IntegratedLibraryView({
       {section === 'projects' ? (
         selectedProject ? (
           <section className="space-y-5">
-            <button type="button" onClick={() => { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }} className="inline-flex items-center gap-1 text-sm text-[var(--studio-accent)]">
-              <ChevronLeft className="w-4 h-4" /> {text('Todos os projetos', 'All projects')}
-            </button>
+            <nav aria-label={text('Caminho atual', 'Current location')} className="flex flex-wrap items-center gap-2 text-sm text-[var(--studio-muted)]">
+              <button type="button" onClick={() => { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }} className="text-[var(--studio-accent)] hover:underline">{text('Projetos', 'Projects')}</button>
+              <span aria-hidden="true">/</span>
+              {selectedProjectCollection ? <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-[var(--studio-accent)] hover:underline">{selectedProject.name}</button> : <span className="text-[var(--studio-text)]">{selectedProject.name}</span>}
+              {selectedProjectCollection && <><span aria-hidden="true">/</span><span className="text-[var(--studio-text)]">{selectedProjectCollection.name}</span></>}
+            </nav>
             <header className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">PROJETO / {selectedProject.kind === 'show' ? 'SHOW' : selectedProject.kind === 'band' ? text('BANDA', 'BAND') : selectedProject.kind === 'recording' ? text('GRAVAÇÃO', 'RECORDING') : selectedProject.kind === 'practice' ? text('ENSAIO', 'REHEARSAL') : text('TRABALHO', 'WORK')}</p>
@@ -1114,7 +1117,6 @@ export function IntegratedLibraryView({
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-xs text-[var(--studio-accent)]">← {selectedProject.name}</button>
                     <div className="flex items-center gap-2 mt-1"><h4 className="text-xl font-semibold text-[var(--studio-text)]">{selectedProjectCollection.name}</h4><details className="relative"><summary className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: selectedProjectCollection.id, name: selectedProjectCollection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(selectedProjectCollection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></div>
                     <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Documentos CifraLab desta música', 'CifraLab documents for this song')}</p>
                   </div>
