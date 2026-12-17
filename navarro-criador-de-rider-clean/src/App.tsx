@@ -1162,7 +1162,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
   return (
     <main className="nv-home ml-0 min-h-screen overflow-x-hidden bg-[var(--nv-bg)] pb-[92px] text-[var(--nv-text)] md:ml-[76px] md:pb-0">
       <div className="mx-auto flex min-h-screen w-full max-w-[1480px] flex-col px-5 py-6 sm:px-8 sm:py-9 xl:px-12">
-        <header className="mb-9 flex items-center justify-between gap-4 border-b border-[var(--nv-border)] pb-5">
+        <header className="mb-6 flex items-center justify-between gap-4 border-b border-[var(--nv-border)] pb-4 sm:mb-9 sm:pb-5">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--nv-brand-border)] bg-[var(--nv-brand-soft)] font-display text-xl font-bold tracking-[-0.12em] text-[var(--nv-brand)]">N</span>
             <div>
@@ -1173,13 +1173,13 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
 
         {showWelcome && <section aria-labelledby="navarro-home-title" className="grid gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-stretch lg:gap-10">
           <div className="flex min-h-[330px] flex-col justify-center py-2 sm:min-h-[390px] lg:py-8">
-                <h1 id="navarro-home-title" className="max-w-[760px] font-display text-[clamp(2.8rem,6.1vw,5.9rem)] font-semibold leading-[0.94] tracking-[-0.04em]">
+                <h1 id="navarro-home-title" className="max-w-[760px] font-display text-[clamp(2.45rem,6.1vw,5.9rem)] font-semibold leading-[0.94] tracking-[-0.04em]">
               {language === 'en' ? <>Ideas in motion<span className="text-[var(--nv-brand)]">.</span><br />Music in progress<span className="text-[var(--nv-brand)]">.</span></> : <>Ideias em movimento<span className="text-[var(--nv-brand)]">.</span><br />Música em construção<span className="text-[var(--nv-brand)]">.</span></>}
             </h1>
-            <p className="mt-6 max-w-xl text-sm leading-7 text-[var(--nv-text-muted)] sm:text-base">
+            <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--nv-text-muted)] sm:mt-6 sm:leading-7 sm:text-base">
               {language === 'en' ? 'A place to write, organize your material, and prepare for the stage.' : 'Um lugar para compor, organizar materiais e preparar o que acontece antes de subir ao palco.'}
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
               <button type="button" onClick={() => onNavigate('projects')} className="nv-button-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)]">
                 {language === 'en' ? 'Open projects' : 'Abrir projetos'} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1213,7 +1213,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
           </div>
         </section>}
 
-        <section aria-labelledby="navarro-workspaces-heading" className="mt-8 sm:mt-10">
+        <section aria-labelledby="navarro-workspaces-heading" className="mt-6 sm:mt-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h2 id="navarro-workspaces-heading" className="font-display text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">{language === 'en' ? 'Tools to make it happen.' : 'Ferramentas para fazer acontecer.'}</h2>
@@ -1221,7 +1221,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:min-h-[min(66vh,620px)] md:grid-cols-2 md:grid-rows-2 md:items-stretch">
-            <button type="button" onClick={() => onNavigate('projects')} className="group flex min-h-[360px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:row-span-2">
+            <button type="button" onClick={() => onNavigate('projects')} className="group flex min-h-[320px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:row-span-2">
               <div className="relative flex aspect-[1.8/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#E8E4DA] p-5 text-[#202326] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
                 <div className="absolute inset-x-0 top-[43%] h-px bg-[#202326]/35" aria-hidden="true" />
                 <div className="absolute left-[43%] top-0 h-full w-px bg-[#202326]/35" aria-hidden="true" />
