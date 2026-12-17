@@ -519,7 +519,7 @@
 
 :root[data-theme="light"] .nv-app-shell [class*="text-[var(--nv-brand-text)]"],
 .nv-app-shell[data-theme="light"] [class*="text-[var(--nv-brand-text)]"] {
-  color: #A93632 !important;
+  color: #E06B64 !important;
 }
 
 :root[data-theme="light"] .nv-app-shell .text-amber-300,
