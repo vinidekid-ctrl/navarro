@@ -94,30 +94,93 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await injectAxeIntoIframe();
         await capture('biblioteca', page.locator('body'));
         await auditA11y('biblioteca', viewport.name, frame.locator('body'));
-        const auditProjectName = `Audit ${viewport.name}`;
+        const auditProjectName = `Audit ${viewport.name} — Turnê Principal`;
+        const secondaryProjectName = `Audit ${viewport.name} — Pré-produção`;
+        const tertiaryProjectName = `Audit ${viewport.name} — Arquivo`;
         await frame.getByLabel('Nome do projeto').fill(auditProjectName);
         await frame.getByRole('button', { name: 'Criar projeto' }).click();
-        await frame.getByText(auditProjectName, { exact: true }).first().waitFor({ state: 'visible' });
-        await capture('biblioteca-projeto', frame.locator('body'));
-        await auditA11y('biblioteca-projeto', viewport.name, frame.locator('body'));
+        await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ state: 'visible' });
 
-        await globalNav.getByRole('button', { name: 'Rider Técnico' }).click();
+        // Build a realistic synthetic Library: a project with two song folders and one saved music document.
+        const songCollection = `01 — Abertura / Horizonte`;
+        const secondCollection = `02 — Cidade em Movimento`;
+        await frame.getByRole('textbox', { name: 'Nome da música' }).fill(songCollection);
+        await frame.getByRole('button', { name: 'Criar pasta' }).click();
+        await frame.getByRole('button', { name: new RegExp(songCollection) }).waitFor({ state: 'visible' });
+        await frame.getByRole('textbox', { name: 'Nome da música' }).fill(secondCollection);
+        await frame.getByRole('button', { name: 'Criar pasta' }).click();
+        await frame.getByRole('button', { name: new RegExp(secondCollection) }).waitFor({ state: 'visible' });
+        await frame.getByRole('button', { name: new RegExp(songCollection) }).click();
+        await frame.getByRole('button', { name: 'Novo documento musical' }).click();
+        await frame.getByLabel('Título da música').fill('Horizonte — versão ao vivo');
+        await frame.getByLabel('Artista').fill('Banda de Exemplo');
+        await frame.getByLabel('Letra — página 1').fill('A cidade acende\nE o palco respira\nA noite começa\nNo horizonte da gira');
+        await frame.getByRole('button', { name: 'Salvar' }).waitFor({ state: 'visible' });
+        await page.waitForTimeout(1500);
+        if (!(await frame.getByRole('button', { name: 'Salvar' }).isDisabled())) {
+          throw new Error('The synthetic music document did not reach its saved state.');
+        }
+        await capture('biblioteca-documento-preenchido', frame.locator('body'));
+        await auditA11y('biblioteca-documento-preenchido', viewport.name, frame.locator('body'));
+
+        // Return to the project list and add two more projects to exercise populated cards and hierarchy.
+        await globalNav.getByRole('button', { name: 'Projetos' }).click();
+        await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ state: 'visible' });
+        await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
+        await frame.locator('#navarro-project-name').waitFor({ state: 'visible' });
+        await frame.locator('#navarro-project-name').fill(secondaryProjectName);
+        await frame.getByRole('button', { name: 'Criar projeto' }).click();
+        await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ state: 'visible' });
+        await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
+        await frame.locator('#navarro-project-name').waitFor({ state: 'visible' });
+        await frame.locator('#navarro-project-name').fill(tertiaryProjectName);
+        await frame.getByRole('button', { name: 'Criar projeto' }).click();
+        await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ state: 'visible' });
+        await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
+        await frame.locator('#navarro-project-name').waitFor({ state: 'visible' });
+        await capture('biblioteca-tres-projetos', frame.locator('body'));
+        await auditA11y('biblioteca-tres-projetos', viewport.name, frame.locator('body'));
+
+        // Reopen the primary project and load the app's own editable demo data (11 devices, 10 connections).
+        await frame.getByRole('button', { name: new RegExp(auditProjectName) }).click();
+        await frame.getByRole('button', { name: 'Abrir Rider do show' }).waitFor({ state: 'visible' });
+        await frame.getByRole('button', { name: 'Abrir Rider do show' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'visible' });
-        await capture('rider', page.locator('.nv-app-shell'));
-        await auditA11y('rider', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('nav-card-dados').waitFor({ state: 'visible' });
+        await page.locator('details').filter({ has: page.getByTestId('load-demo-button') }).locator('summary').click();
+        await page.getByTestId('load-demo-button').click();
+        await page.getByText('Exemplo editável carregado.').waitFor({ state: 'visible' });
+        await page.waitForTimeout(1000);
+        await capture('rider-preenchido', page.locator('.nv-app-shell'));
+        await auditA11y('rider-preenchido', viewport.name, page.locator('.nv-app-shell'));
+
+        await page.getByTestId('nav-card-equipamentos').click();
+        await page.getByText('Microfone Vocal', { exact: true }).waitFor({ state: 'visible' });
+        await capture('rider-equipamentos', page.locator('.nv-app-shell'));
+        await auditA11y('rider-equipamentos', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('nav-card-cabos').click();
+        await page.getByText('Baixo -> Pedal', { exact: true }).waitFor({ state: 'visible' });
+        await capture('rider-conexoes', page.locator('.nv-app-shell'));
+        await auditA11y('rider-conexoes', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('nav-card-infra').click();
+        await page.getByTestId('house-power-outlets-section').waitFor({ state: 'visible' });
+        await capture('rider-infraestrutura', page.locator('.nv-app-shell'));
+        await auditA11y('rider-infraestrutura', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('nav-card-dados').click();
+
         const collapseInspector = page.getByRole('button', { name: 'Recolher inspetor' });
         if (await collapseInspector.isVisible().catch(() => false)) {
           await collapseInspector.click();
-          await capture('rider-canvas', page.locator('.nv-app-shell'));
-          await auditA11y('rider-canvas', viewport.name, page.locator('.nv-app-shell'));
+          await capture('rider-canvas-preenchido', page.locator('.nv-app-shell'));
+          await auditA11y('rider-canvas-preenchido', viewport.name, page.locator('.nv-app-shell'));
         }
 
         await globalNav.getByRole('button', { name: 'CifraLab' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'detached' });
         await frame.locator('.music-document-main').waitFor({ state: 'visible' });
         await injectAxeIntoIframe();
-        await capture('cifralab', frame.locator('body'));
-        await auditA11y('cifralab', viewport.name, frame.locator('body'));
+        await capture('cifralab-documento-preenchido', frame.locator('body'));
+        await auditA11y('cifralab-documento-preenchido', viewport.name, frame.locator('body'));
         const inspectorToggle = frame.getByRole('button', { name: 'Ajustes' });
         if (await inspectorToggle.isVisible().catch(() => false)) {
           await inspectorToggle.click();
