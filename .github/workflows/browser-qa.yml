@@ -1,4 +1,4 @@
-name: NAVARRO — Browser QA (Playwright)
+name: NAVARRO — Browser QA (Playwright, Rider save and persistence)
 
 on:
   push:
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   browser-qa:
-    name: Chromium — project Rider isolation and navigation history
+    name: Chromium — Rider save, project isolation and navigation history
     runs-on: ubuntu-latest
     defaults:
       run:
