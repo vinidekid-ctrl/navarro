@@ -31,6 +31,7 @@ function StudioApp() {
   });
   const [projectContextId, setProjectContextId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [libraryReturnSection, setLibraryReturnSection] = useState<'overview' | 'all' | 'collections' | 'projects' | 'trash'>('overview');
+  const [libraryReturnCollectionId, setLibraryReturnCollectionId] = useState<string | null>(null);
   const [riderRefreshKey, setRiderRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -91,10 +92,11 @@ function StudioApp() {
     setActiveTab('song');
   };
 
-  const handleOpenSong = (material: MaterialRecord, collectionId?: string, returnSection?: 'overview' | 'all' | 'collections' | 'projects' | 'trash') => {
+  const handleOpenSong = (material: MaterialRecord, collectionId?: string, returnSection?: 'overview' | 'all' | 'collections' | 'projects' | 'trash', returnCollectionId?: string | null) => {
     setSelectedSong(material);
     setSelectedSongCollectionId(collectionId ?? null);
     setLibraryReturnSection(returnSection ?? 'overview');
+    setLibraryReturnCollectionId(returnCollectionId ?? collectionId ?? null);
     setActiveTab('song');
     notifyGlobalNavigation();
   };
@@ -110,6 +112,7 @@ function StudioApp() {
     setSelectedSong(null);
     setSelectedSongCollectionId(collectionId);
     setLibraryReturnSection('projects');
+    setLibraryReturnCollectionId(collectionId);
     setActiveTab('song');
     notifyGlobalNavigation();
   };
@@ -225,6 +228,7 @@ function StudioApp() {
                 onOpenSong={handleOpenSong}
                 onCreateSong={handleCreateSong}
                 initialSection={libraryReturnSection}
+                initialCollectionId={libraryReturnCollectionId}
                 onOpenRider={(projectId) => {
                   window.top?.postMessage({ type: 'NAVARRO_OPEN_RIDER', projectId }, window.location.origin);
                 }}
