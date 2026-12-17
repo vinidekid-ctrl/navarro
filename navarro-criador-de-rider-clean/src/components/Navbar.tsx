@@ -130,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <item.Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{item.label}</span>
                   {'count' in item && item.count !== undefined && (
-                    <span className="font-mono text-[9px] tabular-nums text-zinc-300">{item.count}</span>
+                    <span className="font-mono text-[9px] tabular-nums text-white">{item.count}</span>
                   )}
                 </button>
               );
