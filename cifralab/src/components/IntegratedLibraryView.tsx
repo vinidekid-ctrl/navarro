@@ -99,26 +99,29 @@ function getExternalMusicUrl(material: MaterialRecord): string | null {
 
 function ProjectThumbnail({ project, className = '' }: { project: ProjectRecord; className?: string }) {
   const cover = typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
-  const accent = project.kind === 'recording' ? '#D65A52' : project.kind === 'band' ? '#78988A' : project.kind === 'practice' ? '#938CB4' : '#B58B62';
-  const kindLabel = project.kind === 'recording' ? 'RECORDING' : project.kind === 'band' ? 'BAND' : project.kind === 'practice' ? 'REHEARSAL' : project.kind === 'show' ? 'LIVE / SHOW' : 'PROJECT';
+  const kindLabel = project.kind === 'recording' ? 'GRAVAÇÃO' : project.kind === 'band' ? 'BANDA' : project.kind === 'practice' ? 'ENSAIO' : project.kind === 'show' ? 'PRODUÇÃO AO VIVO' : 'PROJETO';
+  const mark = project.kind === 'show' ? 'S' : project.kind === 'band' ? 'B' : project.kind === 'recording' ? 'R' : project.kind === 'practice' ? 'E' : 'P';
   return (
-    <div className={'relative isolate h-full w-full overflow-hidden bg-[#101214] ' + className}>
-      {cover ? <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" /> : (
+    <div data-testid="project-thumbnail" className={'relative isolate h-full w-full overflow-hidden bg-[#E8E4DA] ' + className}>
+      {cover ? (
+        <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
         <>
-          <svg viewBox="0 0 640 640" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <defs>
-              <linearGradient id={'navarro-cover-gradient-' + project.id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#252B30" /><stop offset=".52" stopColor="#15191D" /><stop offset="1" stopColor="#090B0D" /></linearGradient>
-              <pattern id={'navarro-cover-grid-' + project.id} width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#FFFFFF" strokeOpacity=".055" strokeWidth="1" /></pattern>
-            </defs>
-            <rect width="640" height="640" fill={'url(#navarro-cover-gradient-' + project.id + ')'} /><rect width="640" height="640" fill={'url(#navarro-cover-grid-' + project.id + ')'} />
-            <path d="M0 0H640V12H0Z" fill={accent} />
-            <circle cx="448" cy="270" r="205" fill={accent} opacity=".10" /><circle cx="448" cy="270" r="164" fill="none" stroke={accent} strokeWidth="2" opacity=".8" /><circle cx="448" cy="270" r="126" fill="none" stroke="#F0EEE8" strokeWidth="1" opacity=".28" /><circle cx="448" cy="270" r="86" fill="none" stroke={accent} strokeWidth="2" opacity=".55" /><circle cx="448" cy="270" r="18" fill={accent} opacity=".95" />
-            <path d="M0 392L116 332L190 374L278 288L356 340L438 230L522 284L640 194" fill="none" stroke={accent} strokeWidth="3" opacity=".82" /><path d="M0 414L116 354L190 396L278 310L356 362L438 252L522 306L640 216" fill="none" stroke="#F0EEE8" strokeWidth="1" opacity=".3" />
-            <path d="M54 142V246M54 142L104 126V222" fill="none" stroke={accent} strokeWidth="9" strokeLinecap="square" strokeLinejoin="miter" opacity=".95" /><circle cx="38" cy="258" r="17" fill={accent} /><circle cx="120" cy="232" r="17" fill={accent} /><path d="M0 574H640" stroke="#FFFFFF" strokeOpacity=".12" />
-          </svg>
-          <div className="absolute inset-0 flex flex-col justify-between p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3"><span className="text-[10px] font-semibold tracking-[.28em] text-white/75">NAVARRO</span><span className="rounded-full border border-white/15 bg-black/20 px-2 py-1 text-[9px] font-medium tracking-[.16em] text-white/65">{kindLabel}</span></div>
-            <div className="max-w-[88%]"><p className="mb-2 text-[9px] font-semibold tracking-[.24em] text-white/55">{project.kind === 'show' ? 'LIVE PROJECT' : 'MUSIC WORKSPACE'}</p><p className="line-clamp-3 break-words text-[clamp(1.15rem,3vw,2.15rem)] font-semibold leading-[1.02] tracking-tight text-white [text-shadow:0_2px_18px_rgba(0,0,0,.55)]">{project.name}</p><div className="mt-4 flex items-center gap-2"><span className="h-1 w-8 rounded-full" style={{ backgroundColor: accent }} /><span className="text-[9px] font-medium tracking-[.2em] text-white/55">PROJECT SERIES / 01</span></div></div>
+          <div className="absolute inset-0 bg-[#E8E4DA]" aria-hidden="true" />
+          <div className="absolute inset-x-0 top-[43%] h-px bg-[#202326]/35" aria-hidden="true" />
+          <div className="absolute bottom-0 left-[43%] top-0 w-px bg-[#202326]/35" aria-hidden="true" />
+          <div className="absolute right-[9%] top-[9%] aspect-square w-[31%] rotate-12 border-[clamp(7px,1.8vw,13px)] border-[#C94B45] transition-transform duration-500 group-hover:rotate-[28deg] motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
+          <div className="absolute bottom-[5%] right-[7%] font-display text-[clamp(5rem,16vw,10rem)] font-bold leading-none text-[#202326]/[0.08]" aria-hidden="true">{mark}</div>
+          <div className="absolute inset-0 flex flex-col justify-between p-[8%] text-[#202326]">
+            <div className="relative flex items-start justify-between gap-3">
+              <span className="text-[9px] font-bold uppercase tracking-[0.22em]">NAVARRO / O ARQUIVO</span>
+              <span className="rounded-full border border-[#202326]/20 bg-[#E8E4DA]/70 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em]">{kindLabel}</span>
+            </div>
+            <div className="relative max-w-[88%]">
+              <p className="mb-2 font-mono text-[8px] font-bold uppercase tracking-[0.18em]">{project.kind === 'show' ? 'PRODUÇÃO · PALCO · REPERTÓRIO' : 'PROJETOS · MÚSICA · IDEIAS'}</p>
+              <p className="line-clamp-3 break-words font-display text-[clamp(1.2rem,3.2vw,2.4rem)] font-bold leading-[0.88] tracking-[-0.045em]">{project.name}</p>
+              <p className="mt-4 font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-[#202326]/65">NAVARRO — {kindLabel}</p>
+            </div>
           </div>
         </>
       )}
