@@ -1294,6 +1294,12 @@ export default function App() {
         { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
         window.location.origin,
       );
+      // The Rider editor lives in the shell, while the Library stays mounted in the iframe.
+      // Explicitly refresh the project's Rider material when returning to the Library.
+      frameWindow?.postMessage(
+        { type: 'NAVARRO_RIDER_REFRESH' },
+        window.location.origin,
+      );
     }
   }, [activeArea, activeProjectId]);
 
