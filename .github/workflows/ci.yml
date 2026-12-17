@@ -2,7 +2,7 @@ name: NAVARRO — Quality checks
 
 on:
   push:
-    branches: [main, integration/cifralab-import]
+    branches: [main, integration/cifralab-import, feat/navarro-project-rider-sync-final]
     paths:
       - "navarro-criador-de-rider-clean/**"
       - "cifralab/**"
