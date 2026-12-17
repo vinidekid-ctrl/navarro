@@ -55,6 +55,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   };
 
   try {
+    process.stdout.write('Playwright QA revision 3 — checking project Rider isolation and navigation history.\\n');
     process.stdout.write('Opening NAVARRO preview...\\n');
     const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
     process.stdout.write(`Preview response: ${response?.status()} ${page.url()}\\n`);
