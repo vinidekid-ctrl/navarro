@@ -97,30 +97,102 @@ function getExternalMusicUrl(material: MaterialRecord): string | null {
   return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
 }
 
-function ProjectThumbnail({ project, className = '' }: { project: ProjectRecord; className?: string }) {
-  const cover = typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
+const PROJECT_COVER_COUNT = 20;
+const PROJECT_COVER_PALETTES = [
+  { background: '#E8E4DA', ink: '#202326', accent: '#C94B45' },
+  { background: '#DCE3D9', ink: '#202824', accent: '#C94B45' },
+  { background: '#E7D8D0', ink: '#292321', accent: '#B9433D' },
+  { background: '#252A2D', ink: '#E8E4DA', accent: '#D45A50' },
+  { background: '#E7E0C9', ink: '#292922', accent: '#C94B45' },
+] as const;
+
+const stableCoverIndex = (value: string): number => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % PROJECT_COVER_COUNT;
+};
+
+const getProjectCoverVariant = (project: ProjectRecord): number => {
+  const saved = project.metadata?.coverVariant;
+  return typeof saved === 'number' && Number.isInteger(saved) && saved >= 0 && saved < PROJECT_COVER_COUNT
+    ? saved
+    : stableCoverIndex(project.id);
+};
+
+const chooseAvailableProjectCoverVariant = (projects: ProjectRecord[], projectId: string): number => {
+  const used = new Set(projects.filter((project) => !project.deletedAt).map(getProjectCoverVariant));
+  const firstChoice = stableCoverIndex(projectId);
+  for (let offset = 0; offset < PROJECT_COVER_COUNT; offset += 1) {
+    const candidate = (firstChoice + offset) % PROJECT_COVER_COUNT;
+    if (!used.has(candidate)) return candidate;
+  }
+  return firstChoice;
+};
+
+function ProjectThumbnail({
+  project,
+  className = '',
+  variant,
+  showCustomCover = true,
+}: {
+  project: ProjectRecord;
+  className?: string;
+  variant?: number;
+  showCustomCover?: boolean;
+}) {
+  const cover = showCustomCover && typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
+  const coverVariant = variant ?? getProjectCoverVariant(project);
+  const palette = PROJECT_COVER_PALETTES[Math.floor(coverVariant / 4) % PROJECT_COVER_PALETTES.length];
+  const pattern = coverVariant % 4;
   const kindLabel = project.kind === 'recording' ? 'GRAVAÇÃO' : project.kind === 'band' ? 'BANDA' : project.kind === 'practice' ? 'ENSAIO' : project.kind === 'show' ? 'PRODUÇÃO AO VIVO' : 'PROJETO';
   const mark = project.kind === 'show' ? 'S' : project.kind === 'band' ? 'B' : project.kind === 'recording' ? 'R' : project.kind === 'practice' ? 'E' : 'P';
+  const offset = (coverVariant * 17) % 46;
   return (
-    <div data-testid="project-thumbnail" className={'relative isolate h-full w-full overflow-hidden bg-[#E8E4DA] ' + className}>
+    <div data-testid="project-thumbnail" data-cover-variant={coverVariant} className={'relative isolate h-full w-full overflow-hidden ' + className} style={{ backgroundColor: palette.background, color: palette.ink }}>
       {cover ? (
         <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <>
-          <div className="absolute inset-0 bg-[#E8E4DA]" aria-hidden="true" />
-          <div className="absolute inset-x-0 top-[43%] h-px bg-[#202326]/35" aria-hidden="true" />
-          <div className="absolute bottom-0 left-[43%] top-0 w-px bg-[#202326]/35" aria-hidden="true" />
-          <div className="absolute right-[9%] top-[9%] aspect-square w-[31%] rotate-12 border-[clamp(7px,1.8vw,13px)] border-[#C94B45] transition-transform duration-500 group-hover:rotate-[28deg] motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
-          <div className="absolute bottom-[5%] right-[7%] font-display text-[clamp(5rem,16vw,10rem)] font-bold leading-none text-[#202326]/[0.08]" aria-hidden="true">{mark}</div>
-          <div className="absolute inset-0 flex flex-col justify-between p-[8%] text-[#202326]">
+          <svg aria-hidden="true" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+            <rect width="400" height="400" fill={palette.background} />
+            {pattern === 0 && <>
+              {Array.from({ length: 7 }, (_, index) => <path key={index} d={'M' + (36 + index * 54) + ' 0 V400'} stroke={palette.ink} strokeOpacity=".16" />)}
+              {Array.from({ length: 7 }, (_, index) => <path key={index} d={'M0 ' + (38 + index * 54) + ' H400'} stroke={palette.ink} strokeOpacity=".16" />)}
+              <rect x={214 - offset / 3} y={38 + offset / 4} width="126" height="126" fill="none" stroke={palette.accent} strokeWidth="18" transform={'rotate(' + ((coverVariant % 3 - 1) * 9) + ' 277 101)'} />
+              <path d="M0 270 L400 112" stroke={palette.accent} strokeOpacity=".48" strokeWidth="2" />
+            </>}
+            {pattern === 1 && <>
+              {[54, 100, 146, 192].map((radius, index) => <circle key={radius} cx={280 - offset / 3} cy={128 + offset / 2} r={radius} fill="none" stroke={index === 0 ? palette.accent : palette.ink} strokeOpacity={index === 0 ? '.9' : '.22'} strokeWidth={index === 0 ? 13 : 2} />)}
+              <path d="M0 305 H400 M0 325 H400 M0 345 H400" stroke={palette.ink} strokeOpacity=".22" strokeWidth="2" />
+              <circle cx={72 + offset} cy="66" r="13" fill={palette.accent} />
+            </>}
+            {pattern === 2 && <>
+              {Array.from({ length: 9 }, (_, index) => <path key={index} d={'M' + (-120 + index * 58) + ' 0 L' + (80 + index * 58) + ' 400'} stroke={palette.ink} strokeOpacity=".16" strokeWidth="2" />)}
+              <rect x={220 - offset / 2} y="28" width="154" height="190" fill={palette.accent} fillOpacity=".88" />
+              <rect x={246 - offset / 3} y="54" width="102" height="138" fill="none" stroke={palette.background} strokeWidth="3" />
+              <path d="M0 250 H400" stroke={palette.ink} strokeWidth="3" />
+            </>}
+            {pattern === 3 && <>
+              <rect x="28" y={38 + offset / 4} width="148" height="148" fill={palette.ink} fillOpacity=".08" />
+              <rect x={198 - offset / 4} y="42" width="170" height="88" fill={palette.accent} />
+              <rect x="62" y="214" width="92" height="142" fill="none" stroke={palette.accent} strokeWidth="12" />
+              <path d="M188 174 L376 362 M376 174 L188 362" stroke={palette.ink} strokeOpacity=".34" strokeWidth="3" />
+              <circle cx={292 - offset / 4} cy="280" r="54" fill={palette.ink} fillOpacity=".12" />
+            </>}
+          </svg>
+          <div className="absolute bottom-[5%] right-[7%] font-display text-[clamp(5rem,16vw,10rem)] font-bold leading-none" style={{ color: palette.ink, opacity: 0.075 }} aria-hidden="true">{mark}</div>
+          <div className="absolute inset-0 flex flex-col justify-between p-[8%]" style={{ color: palette.ink }}>
             <div className="relative flex items-start justify-between gap-3">
               <span className="text-[9px] font-bold uppercase tracking-[0.22em]">NAVARRO / O ARQUIVO</span>
-              <span className="rounded-full border border-[#202326]/20 bg-[#E8E4DA]/70 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em]">{kindLabel}</span>
+              <span className="rounded-full border px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em]" style={{ borderColor: palette.ink + '33', backgroundColor: palette.background + 'BB' }}>{kindLabel}</span>
             </div>
             <div className="relative max-w-[88%]">
               <p className="mb-2 font-mono text-[8px] font-bold uppercase tracking-[0.18em]">{project.kind === 'show' ? 'PRODUÇÃO · PALCO · REPERTÓRIO' : 'PROJETOS · MÚSICA · IDEIAS'}</p>
               <p className="line-clamp-3 break-words font-display text-[clamp(1.2rem,3.2vw,2.4rem)] font-bold leading-[0.88] tracking-[-0.045em]">{project.name}</p>
-              <p className="mt-4 font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-[#202326]/65">NAVARRO — {kindLabel}</p>
+              <p className="mt-4 font-mono text-[8px] font-bold uppercase tracking-[0.18em]" style={{ opacity: 0.65 }}>NAVARRO — {kindLabel}</p>
             </div>
           </div>
         </>
@@ -128,6 +200,7 @@ function ProjectThumbnail({ project, className = '' }: { project: ProjectRecord;
     </div>
   );
 }
+
 function mergeSnapshot(
   current: WorkspaceSnapshot,
   incoming: WorkspaceSnapshot,
@@ -296,6 +369,7 @@ export function IntegratedLibraryView({
   const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => void } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [thumbnailTarget, setThumbnailTarget] = useState<string | null>(null);
+  const [coverPickerTarget, setCoverPickerTarget] = useState<string | null>(null);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
   const commitSnapshot = useCallback(async (
@@ -569,6 +643,18 @@ export function IntegratedLibraryView({
     }
   };
 
+  const saveProjectCoverVariant = async (projectId: string, variant: number) => {
+    const now = new Date().toISOString();
+    await commitSnapshot((current) => current ? ({
+      ...current,
+      projects: current.projects.map((project) => project.id === projectId
+        ? { ...project, metadata: { ...(project.metadata ?? {}), coverVariant: variant }, updatedAt: now }
+        : project),
+    }) : current as WorkspaceSnapshot);
+    setCoverPickerTarget(null);
+    setNotice(text('Capa do projeto atualizada.', 'Project cover updated.'));
+  };
+
   const removeProjectThumbnail = async (projectId: string) => {
     const fallbackSnapshot = snapshot;
     if (!fallbackSnapshot) return;
@@ -591,14 +677,16 @@ export function IntegratedLibraryView({
     if (!name || saving) return;
     if (snapshot?.projects.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR'))) { setError(text('Já existe um projeto com esse nome.', 'A project with this name already exists.')); return; }
     const now = new Date().toISOString();
+    const projectId = createId('project');
     const project: ProjectRecord = {
-      id: createId('project'),
+      id: projectId,
       name,
       description: '',
       kind: newProjectKind,
       owner: { kind: 'local', id: 'local' },
       createdAt: now,
       updatedAt: now,
+      metadata: { coverVariant: chooseAvailableProjectCoverVariant(snapshot?.projects ?? [], projectId) },
     };
     const emptyWorkspace = migrateCifraLabWorkspace(
       { folders: [], chords: [], tablatures: [] },
@@ -1309,7 +1397,7 @@ export function IntegratedLibraryView({
               <details className="absolute right-3 top-3 z-10">
                 <summary aria-label={text('Personalizar miniatura do projeto', 'Customize project thumbnail')} className="list-none cursor-pointer rounded-lg border border-white/15 bg-black/55 p-2 text-white backdrop-blur"><span className="sr-only">{text('Personalizar miniatura do projeto', 'Customize project thumbnail')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary>
                 <div className="absolute right-0 mt-1 w-52 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl">
-                  <button type="button" onClick={() => { setThumbnailTarget(selectedProject.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>
+                  <button type="button" onClick={() => setCoverPickerTarget(selectedProject.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Escolher capa NAVARRO', 'Choose NAVARRO cover')}</button><button type="button" onClick={() => { setThumbnailTarget(selectedProject.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>
                   {typeof selectedProject.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(selectedProject.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}
                 </div>
               </details>
@@ -1505,7 +1593,7 @@ export function IntegratedLibraryView({
                       <div className="mb-3 aspect-square overflow-hidden rounded-lg border border-[var(--studio-border)]"><ProjectThumbnail project={project} /></div>
                       <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pending', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
                     </button>
-                    <details className="relative shrink-0"><summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setThumbnailTarget(project.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>{typeof project.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}<button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                    <details className="relative shrink-0"><summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => setCoverPickerTarget(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Escolher capa NAVARRO', 'Choose NAVARRO cover')}</button><button type="button" onClick={() => setCoverPickerTarget(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Escolher capa NAVARRO', 'Choose NAVARRO cover')}</button><button type="button" onClick={() => { setThumbnailTarget(project.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>{typeof project.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}<button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                   </article>;
                 })}
               </div>}
@@ -1627,6 +1715,32 @@ export function IntegratedLibraryView({
           )}
         </>
       )}
+      {coverPickerTarget && snapshot && (() => {
+        const targetProject = snapshot.projects.find((project) => project.id === coverPickerTarget);
+        if (!targetProject) return null;
+        const currentVariant = getProjectCoverVariant(targetProject);
+        return (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setCoverPickerTarget(null); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="navarro-cover-picker-title" className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 shadow-2xl sm:p-6">
+              <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div><h3 id="navarro-cover-picker-title" className="text-lg font-semibold text-[var(--studio-text)]">{text('Escolha uma capa', 'Choose a cover')}</h3><p className="mt-1 text-sm text-[var(--studio-muted)]">{text('20 composições NAVARRO. Sua escolha fica salva neste projeto.', '20 NAVARRO compositions. Your choice is saved to this project.')}</p></div>
+                <button type="button" onClick={() => setCoverPickerTarget(null)} aria-label={text('Fechar seletor de capas', 'Close cover picker')} className="rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><X className="h-4 w-4" /></button>
+              </header>
+              <div className="mb-4 flex justify-end">
+                <button type="button" onClick={() => { const next = (currentVariant + 1 + Math.floor(Math.random() * (PROJECT_COVER_COUNT - 1))) % PROJECT_COVER_COUNT; void saveProjectCoverVariant(targetProject.id, next); }} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-sm text-[var(--studio-text)] hover:bg-[var(--studio-subtle)]">{text('Surpreenda-me', 'Surprise me')}</button>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                {Array.from({ length: PROJECT_COVER_COUNT }, (_, index) => (
+                  <button key={index} type="button" data-testid={'project-cover-option-' + index} aria-pressed={currentVariant === index} aria-label={text('Escolher capa ' + (index + 1), 'Choose cover ' + (index + 1))} onClick={() => void saveProjectCoverVariant(targetProject.id, index)} className={'group overflow-hidden rounded-xl border text-left transition-colors hover:border-[var(--studio-accent-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--studio-accent-text)] ' + (currentVariant === index ? 'border-[var(--studio-accent-text)] ring-2 ring-[var(--studio-accent-text)]/30' : 'border-[var(--studio-border)]')}>
+                    <div className="aspect-square"><ProjectThumbnail project={targetProject} variant={index} showCustomCover={false} /></div>
+                    <span className="block px-2 py-2 text-xs text-[var(--studio-muted)]">{text('Composição', 'Composition')} {String(index + 1).padStart(2, '0')}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        );
+      })()}
       <input ref={thumbnailInputRef} type="file" accept="image/*" className="hidden" aria-label={text('Escolher miniatura do projeto', 'Choose project thumbnail')} onChange={(event) => { const file = event.target.files?.[0]; if (file) void saveProjectThumbnail(file); }} />
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
       {confirmation && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmation(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="navarro-confirm-title" aria-describedby="navarro-confirm-description" className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-confirm-title" className="text-lg font-semibold text-[var(--studio-text)]">{confirmation.title}</h3><p id="navarro-confirm-description" className="mt-2 text-sm leading-6 text-[var(--studio-muted)]">{confirmation.description}</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirmation(null)} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="button" onClick={() => { const action = confirmation.onConfirm; setConfirmation(null); action(); }} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{confirmation.confirmLabel}</button></div></section></div>}
