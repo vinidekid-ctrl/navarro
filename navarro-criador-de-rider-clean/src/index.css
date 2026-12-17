@@ -451,3 +451,8 @@
 .nv-app-shell[data-theme="light"] .nv-toolbar button {
   color: var(--nv-text) !important;
 }
+
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-[var(--nv-brand-soft)]/70"] > .text-sm.text-white.font-bold {
+  color: var(--nv-text) !important;
+}
