@@ -143,13 +143,13 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
         // Reopen the primary project and load the app's own editable demo data (11 devices, 10 connections).
         await frame.getByRole('button', { name: new RegExp(auditProjectName) }).click();
-        await frame.getByRole('button', { name: 'Abrir Rider do show' }).waitFor({ state: 'visible' });
-        await frame.getByRole('button', { name: 'Abrir Rider do show' }).click();
-        await page.locator('.nv-app-shell').waitFor({ state: 'visible' });
+        await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ state: 'visible' });
+        await openRider();
         await page.getByTestId('nav-card-dados').waitFor({ state: 'visible' });
         await page.locator('details').filter({ has: page.getByTestId('load-demo-button') }).locator('summary').click();
         await page.getByTestId('load-demo-button').click();
-        await page.getByText('Exemplo editável carregado.').waitFor({ state: 'visible' });
+        await page.locator('#artistName').waitFor({ state: 'visible' });
+        if ((await page.locator('#artistName').inputValue()) !== 'Marina Vale (Exemplo Editável)') throw new Error('The populated Rider demo was not applied.');
         await page.waitForTimeout(1000);
         await capture('rider-preenchido', page.locator('.nv-app-shell'));
         await auditA11y('rider-preenchido', viewport.name, page.locator('.nv-app-shell'));
