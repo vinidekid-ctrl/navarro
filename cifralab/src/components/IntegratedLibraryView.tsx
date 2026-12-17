@@ -747,7 +747,11 @@ export function IntegratedLibraryView({
         }
         return { ...current, projects: current.projects.filter((item) => item.id !== entry.entityId), collections: current.collections.filter((item) => !childCollectionIds.has(item.id)), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)), trash: current.trash.filter((item) => item.id !== entry.id && !(item.entityType === 'collection' && childCollectionIds.has(item.entityId))).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)) })) };
       });
-      if (entry.entityType === 'project') { try { globalThis.localStorage.removeItem(getProjectRiderStorageKey(entry.entityId)); } catch { /* local storage may be unavailable. */ } }
+      if (entry.entityType === 'project') {
+        try { globalThis.localStorage.removeItem(getProjectRiderStorageKey(entry.entityId)); } catch { /* local storage may be unavailable. */ }
+        const riderStore = new IndexedDbWorkspaceStore();
+        try { await riderStore.deleteProjectRider(entry.entityId); } finally { await riderStore.close(); }
+      }
       setNotice(text('Item excluído definitivamente.', 'Item permanently deleted.'));
     } catch { /* commitSnapshot displays the storage error. */ }
   };
