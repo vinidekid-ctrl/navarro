@@ -434,6 +434,9 @@ export function IntegratedLibraryView({
 
   const createCollection = async () => {
     if (!snapshot || !newCollectionName.trim()) return;
+    const normalizedName = newCollectionName.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    const hasDuplicate = snapshot.collections.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalizedName && !snapshot.links.some((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === item.id));
+    if (hasDuplicate) { setError(text('Já existe uma pasta sem projeto com esse nome.', 'An unassigned folder with this name already exists.')); return; }
     const now = new Date().toISOString();
     const collection: CollectionRecord = {
       id: createId('collection'),
@@ -453,6 +456,7 @@ export function IntegratedLibraryView({
   const createProject = async () => {
     const name = newProjectName.trim();
     if (!name || saving) return;
+    if (snapshot?.projects.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR'))) { setError(text('Já existe um projeto com esse nome.', 'A project with this name already exists.')); return; }
     const now = new Date().toISOString();
     const project: ProjectRecord = {
       id: createId('project'),
@@ -488,6 +492,9 @@ export function IntegratedLibraryView({
 
   const createProjectCollection = async (projectId: string) => {
     if (!snapshot || !newProjectCollectionName.trim()) return;
+    const normalizedName = newProjectCollectionName.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    const hasDuplicate = snapshot.collections.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalizedName && snapshot.links.some((link) => link.subjectType === 'project' && link.subjectId === projectId && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === item.id));
+    if (hasDuplicate) { setError(text('Já existe uma pasta com esse nome neste projeto.', 'A folder with this name already exists in this project.')); return; }
     const now = new Date().toISOString();
     const collection: CollectionRecord = {
       id: createId('collection'),
@@ -763,7 +770,16 @@ export function IntegratedLibraryView({
     if (!snapshot || !bulkCollectionTarget || selectedMaterialIds.length === 0) return;
     const ids = new Set(selectedMaterialIds); const now = new Date().toISOString();
     try {
-      await commitSnapshot((current) => current ? ({ ...current, collections: current.collections.map((collection) => collection.id === bulkCollectionTarget ? { ...collection, updatedAt: now } : collection), links: [...current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && link.relation === 'in_collection')), ...selectedMaterialIds.map((id) => ({ id: createId('link'), subjectType: 'material' as const, subjectId: id, relation: 'in_collection' as const, targetType: 'collection' as const, targetId: bulkCollectionTarget, createdAt: now }))] }) : snapshot);
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const parentProjectId = current.links.find((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === bulkCollectionTarget)?.subjectId;
+        const nextLinks = current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && (link.relation === 'in_collection' || (parentProjectId && link.relation === 'belongs_to_project'))));
+        for (const id of selectedMaterialIds) {
+          nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'in_collection', targetType: 'collection', targetId: bulkCollectionTarget, createdAt: now });
+          if (parentProjectId) nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'belongs_to_project', targetType: 'project', targetId: parentProjectId, createdAt: now });
+        }
+        return { ...current, collections: current.collections.map((collection) => collection.id === bulkCollectionTarget ? { ...collection, updatedAt: now } : collection), projects: parentProjectId ? current.projects.map((project) => project.id === parentProjectId ? { ...project, updatedAt: now } : project) : current.projects, links: nextLinks };
+      });
       setSelectedMaterialIds([]); setBulkCollectionTarget(''); setNotice(text('Documentos movidos para a pasta.', 'Documents moved to folder.'));
     } catch { /* commitSnapshot displays the storage error. */ }
   };
@@ -772,7 +788,14 @@ export function IntegratedLibraryView({
     if (!snapshot || !bulkProjectTarget || selectedMaterialIds.length === 0) return;
     const ids = new Set(selectedMaterialIds); const now = new Date().toISOString();
     try {
-      await commitSnapshot((current) => current ? ({ ...current, projects: current.projects.map((project) => project.id === bulkProjectTarget ? { ...project, updatedAt: now } : project), links: [...current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && link.relation === 'belongs_to_project')), ...selectedMaterialIds.map((id) => ({ id: createId('link'), subjectType: 'material' as const, subjectId: id, relation: 'belongs_to_project' as const, targetType: 'project' as const, targetId: bulkProjectTarget, createdAt: now }))] }) : snapshot);
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const targetCollectionIds = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId === bulkProjectTarget && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        const otherProjectCollectionIds = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId !== bulkProjectTarget && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        const nextLinks = current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && (link.relation === 'belongs_to_project' || (link.relation === 'in_collection' && otherProjectCollectionIds.has(link.targetId)))));
+        for (const id of selectedMaterialIds) nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'belongs_to_project', targetType: 'project', targetId: bulkProjectTarget, createdAt: now });
+        return { ...current, projects: current.projects.map((project) => project.id === bulkProjectTarget ? { ...project, updatedAt: now } : project), links: nextLinks };
+      });
       setSelectedMaterialIds([]); setBulkProjectTarget(''); setNotice(text('Documentos movidos para o projeto.', 'Documents moved to project.'));
     } catch { /* commitSnapshot displays the storage error. */ }
   };
@@ -1131,7 +1154,7 @@ export function IntegratedLibraryView({
                     <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Cada pasta representa uma música e reúne seus documentos CifraLab.', 'Each collection represents a song and brings its CifraLab documents together.')}</p>
                   </div>
                   <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void createProjectCollection(selectedProject.id); }}>
-                    <input value={newProjectCollectionName} onChange={(event) => setNewProjectCollectionName(event.target.value)} placeholder={text("Nome da música", "Song name")} aria-label={text("Nome da música", "Song name")} className="w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
+                    <input value={newProjectCollectionName} onChange={(event) => setNewProjectCollectionName(event.target.value)} maxLength={100} placeholder={text("Nome da música", "Song name")} aria-label={text("Nome da música", "Song name")} className="w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
                     <button type="submit" disabled={!newProjectCollectionName.trim()} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm disabled:opacity-40"><FolderPlus className="w-4 h-4" /> {text('Criar pasta', 'Create collection')}</button>
                   </form>
                 </div>
@@ -1175,6 +1198,7 @@ export function IntegratedLibraryView({
                 <label htmlFor="navarro-project-name" className="block text-xs font-medium text-[var(--studio-muted)]">{text('Nome do projeto', 'Project name')}</label>
                 <input
                   id="navarro-project-name"
+                  maxLength={100}
                   value={newProjectName}
                   onChange={(event) => setNewProjectName(event.target.value)}
                   placeholder={text("Ex.: Turnê de verão", "e.g. Summer tour")}
