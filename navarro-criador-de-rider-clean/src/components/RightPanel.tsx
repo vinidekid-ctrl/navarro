@@ -362,7 +362,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       {/* Inspector Header matching CanvasToolbar */}
       <div className="nv-inspector-header px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand)] block truncate">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)] block truncate">
             {inspectorEyebrow}
           </span>
           <h2 className="text-[15px] font-semibold tracking-[-0.025em] text-white truncate">
@@ -879,13 +879,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                             </div>
                           </div>
                           {detailed.components.length === 0 ? (
-                            <p className="text-[10px] text-zinc-500">{label('Adicione as peças presentes no kit para documentar a montagem.', 'Add the components included in the kit to document the setup.')}</p>
+                            <p className="text-[10px] text-[var(--nv-text-subtle)]">{label('Adicione as peças presentes no kit para documentar a montagem.', 'Add the components included in the kit to document the setup.')}</p>
                           ) : (
                             <div className="space-y-2">
                               {detailed.components.map((item, index) => (
                                 <div key={item.id} className="rounded border border-white/8 bg-[#121417] p-2 space-y-1.5">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="text-[10px] text-zinc-500 w-5">{index + 1}.</span>
+                                    <span className="text-[10px] text-[var(--nv-text-subtle)] w-5">{index + 1}.</span>
                                     <input aria-label={`Nome da peça ${index + 1}`} value={item.name} onChange={e => updateComponent(item.id, { name: e.target.value })} className="min-w-0 flex-1 rounded bg-[#202429] border border-white/10 px-2 py-1 text-zinc-100" />
                                     <button type="button" aria-label={label(`Remover peça ${index + 1}`, `Remove component ${index + 1}`)} onClick={() => removeComponent(item.id)} className="p-1 text-zinc-400 hover:text-red-400"><X className="w-3.5 h-3.5" /></button>
                                   </div>
@@ -904,7 +904,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                               ))}
                             </div>
                           )}
-                          <p className="text-[10px] text-zinc-500">{label('A lista descreve a montagem física; microfonação e energia continuam configuradas separadamente.', 'This list describes the physical setup; microphones and power are configured separately.')}</p>
+                          <p className="text-[10px] text-[var(--nv-text-subtle)]">{label('A lista descreve a montagem física; microfonação e energia continuam configuradas separadamente.', 'This list describes the physical setup; microphones and power are configured separately.')}</p>
                         </div>
                       );
                     })()}
@@ -979,7 +979,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       data-testid="inspector-acoustic-guitar-config"
                       className="pt-3 border-t border-white/10 space-y-2.5"
                     >
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--nv-brand)] block">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--nv-brand-text)] block">
                         {label('Configuração do Violão', 'Guitar configuration')}
                       </span>
 
@@ -1264,7 +1264,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 <button
                   type="button"
                   onClick={onOpenEquipmentsOverlay}
-                  className="text-[11px] text-[var(--nv-brand)] hover:underline font-medium"
+                  className="text-[11px] text-[var(--nv-brand-text)] hover:underline font-medium"
                 >
                   {label('Gerenciar portas', 'Manage ports')}
                 </button>
@@ -1297,7 +1297,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-zinc-500 bg-[#181b1f] border border-white/5 rounded-lg px-3 py-2">
+                <p className="text-[11px] text-[var(--nv-text-subtle)] bg-[#181b1f] border border-white/5 rounded-lg px-3 py-2">
                   {label('Sem portas elétricas/áudio cadastradas.', 'No power/audio ports registered.')}
                 </p>
               )}
@@ -1331,7 +1331,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   })}
                 </div>
               ) : (
-                <p className="text-[11px] text-zinc-500">{label('Nenhuma conexão neste item.', 'No connections for this item.')}</p>
+                <p className="text-[11px] text-[var(--nv-text-subtle)]">{label('Nenhuma conexão neste item.', 'No connections for this item.')}</p>
               )}
             </div>
 
@@ -1594,7 +1594,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 <div className="space-y-3">
                   <div className="p-3 rounded-xl bg-[#181b1f] border border-white/10 space-y-2 text-xs">
                     <div>
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
+                      <span className="text-[10px] uppercase tracking-wider text-[var(--nv-text-subtle)] block">
                         Origem
                       </span>
                       <span className="font-semibold text-white">
@@ -1607,7 +1607,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       )}
                     </div>
                     <div className="border-t border-white/8 pt-2">
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
+                      <span className="text-[10px] uppercase tracking-wider text-[var(--nv-text-subtle)] block">
                         Destino
                       </span>
                       <span className="font-semibold text-white">
@@ -2236,7 +2236,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                           type="button"
                           onClick={() => deleteStageLabel(lbl.id)}
                           aria-label={`Remover ${lbl.text}`}
-                          className="text-zinc-500 hover:text-rose-400 p-0.5"
+                          className="text-[var(--nv-text-subtle)] hover:text-rose-400 p-0.5"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -2280,7 +2280,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 </div>
               </div>
 
-              <p className="text-[11px] text-zinc-500 leading-relaxed pt-1">
+              <p className="text-[11px] text-[var(--nv-text-subtle)] leading-relaxed pt-1">
                 {label('Clique em qualquer equipamento, cabo, área ou texto no palco para editar suas propriedades aqui.', 'Select any equipment, cable, area or text on the stage to edit its properties here.')}
               </p>
             </div>
