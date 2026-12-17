@@ -25,8 +25,12 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     process.stdout.write('Clicking global Projects navigation...\\n');
     await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Projetos' }).click();
     await frame.locator('body').waitFor({ timeout: 15000 });
-    await frame.getByRole('button', { name: 'Projetos', exact: true }).first().click();
-    await frame.locator('#navarro-project-name, #navarro-first-project-name').first().waitFor({ timeout: 15000 }).catch(async () => {
+    const projectForm = frame.locator('#navarro-project-name, #navarro-first-project-name').first();
+    if (!(await projectForm.count())) {
+      const projectsTab = frame.getByRole('button', { name: 'Projetos', exact: true });
+      if (await projectsTab.count()) await projectsTab.first().click();
+    }
+    await projectForm.waitFor({ timeout: 15000 }).catch(async () => {
       const body = await frame.locator('body').innerText();
       process.stdout.write(`Library Projects section text: ${body.slice(0, 1800)}\\n`);
       await page.screenshot({ path: path.join(artifactsDir, 'navarro-navigation-debug.png'), fullPage: true });
