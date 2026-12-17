@@ -30,6 +30,7 @@ function StudioApp() {
     return requestedView === 'projects' ? 'projects' : 'song';
   });
   const [projectContextId, setProjectContextId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
+  const [libraryReturnSection, setLibraryReturnSection] = useState<'overview' | 'all' | 'collections' | 'projects' | 'trash'>('overview');
   const [riderRefreshKey, setRiderRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -90,16 +91,25 @@ function StudioApp() {
     setActiveTab('song');
   };
 
-  const handleOpenSong = (material: MaterialRecord, collectionId?: string) => {
+  const handleOpenSong = (material: MaterialRecord, collectionId?: string, returnSection?: 'overview' | 'all' | 'collections' | 'projects' | 'trash') => {
     setSelectedSong(material);
     setSelectedSongCollectionId(collectionId ?? null);
+    setLibraryReturnSection(returnSection ?? 'overview');
     setActiveTab('song');
+    notifyGlobalNavigation();
+  };
+
+  const handleBackToLibrary = () => {
+    setSelectedSong(null);
+    setSelectedSongCollectionId(null);
+    setActiveTab('projects');
     notifyGlobalNavigation();
   };
 
   const handleCreateSong = (collectionId: string) => {
     setSelectedSong(null);
     setSelectedSongCollectionId(collectionId);
+    setLibraryReturnSection('projects');
     setActiveTab('song');
     notifyGlobalNavigation();
   };
@@ -193,6 +203,7 @@ function StudioApp() {
                 material={selectedSong}
                 onSaved={handleSongSaved}
                 onNewSong={() => setSelectedSong(null)}
+                onBackToLibrary={handleBackToLibrary}
                 tablatures={tablatures}
                 onSaveTablature={saveTablature}
                 onDeleteTablature={deleteTablature}
@@ -214,6 +225,7 @@ function StudioApp() {
                 tablatures={tablatures}
                 onOpenSong={handleOpenSong}
                 onCreateSong={handleCreateSong}
+                initialSection={libraryReturnSection}
                 onOpenRider={(projectId) => {
                   window.top?.postMessage({ type: 'NAVARRO_OPEN_RIDER', projectId }, window.location.origin);
                 }}
