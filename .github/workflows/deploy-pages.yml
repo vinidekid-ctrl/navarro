@@ -2,7 +2,9 @@ name: Deploy NAVARRO to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - design/navarro-visual-audit-dec17
     paths:
       - "navarro-criador-de-rider-clean/**"
       - "cifralab/**"
@@ -26,8 +28,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout
+      - name: Checkout beta source
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: beta-src
+
+      - name: Checkout visual review branch
+        uses: actions/checkout@v4
+        with:
+          ref: design/navarro-visual-audit-dec17
+          path: preview-src
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -37,21 +48,38 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Install NAVARRO dependencies
-        working-directory: navarro-criador-de-rider-clean
+      - name: Install beta dependencies
+        working-directory: beta-src/navarro-criador-de-rider-clean
         run: bun install --frozen-lockfile
 
-      - name: Build NAVARRO and CifraLab
-        working-directory: navarro-criador-de-rider-clean
+      - name: Build current beta
+        working-directory: beta-src/navarro-criador-de-rider-clean
         env:
           GITHUB_PAGES: "true"
         run: bun run build
+
+      - name: Install preview dependencies
+        working-directory: preview-src/navarro-criador-de-rider-clean
+        run: bun install --frozen-lockfile
+
+      - name: Build visual review preview
+        working-directory: preview-src/navarro-criador-de-rider-clean
+        env:
+          GITHUB_PAGES: "true"
+          GITHUB_PAGES_BASE: "/navarro/preview/"
+        run: bun run build
+
+      - name: Assemble beta and preview site
+        run: |
+          mkdir -p _site/preview
+          cp -a beta-src/navarro-criador-de-rider-clean/dist/. _site/
+          cp -a preview-src/navarro-criador-de-rider-clean/dist/. _site/preview/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          path: navarro-criador-de-rider-clean/dist
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
