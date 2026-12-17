@@ -17,6 +17,7 @@ import { PreviewExportTab } from './components/PreviewExportTab';
 import { TemplateLibraryModal } from './components/TemplateLibraryModal';
 import { normalizeImportedRiderState } from './utils/templateLibrary';
 import { getRiderStorageKey, loadRiderState, saveRiderState } from './utils/riderStorage';
+import { IndexedDbWorkspaceStore } from '../../shared/storage/indexedDbWorkspaceStore';
 import { triggerBlobDownload } from './utils/exportCapture';
 import {
   RiderHistoryStore,
@@ -91,6 +92,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>(() =>
     initialLoad.status === 'error' ? 'error' : 'saving'
   );
+  const [projectRiderReady, setProjectRiderReady] = useState(!projectId);
   const skipInitialPersistenceRef = useRef(initialLoad.status === 'error');
   const batchBaseStateRef = useRef<RiderState | null>(null);
 
@@ -326,16 +328,88 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
     setState,
   ]);
 
+  // Project-bound Riders use a dedicated IndexedDB record and update their
+  // Library material/link in the same transaction. localStorage is read only
+  // as a one-time migration path for Riders created by earlier beta versions.
+  useEffect(() => {
+    if (!projectId) {
+      setProjectRiderReady(true);
+      return;
+    }
+    let cancelled = false;
+    const store = new IndexedDbWorkspaceStore();
+    void store.loadProjectRider(projectId)
+      .then(async (saved) => {
+        if (cancelled) return;
+        if (saved) {
+          skipInitialPersistenceRef.current = false;
+          setHistory(createHistoryStore(normalizeImportedRiderState(saved as Partial<RiderState>)));
+          setSaveStatus('saved');
+          return;
+        }
+        if (initialLoad.status === 'loaded') {
+          skipInitialPersistenceRef.current = false;
+          await store.saveProjectRider(projectId, initialLoad.state as unknown as Record<string, unknown>);
+          if (!cancelled) setSaveStatus('saved');
+          return;
+        }
+        if (initialLoad.status === 'empty') {
+          skipInitialPersistenceRef.current = false;
+          setHistory(createHistoryStore({ ...createEmptyRiderState(), activeTab: 'mapa' }));
+          setSaveStatus('saved');
+          return;
+        }
+        // Preserve unreadable legacy bytes; do not silently replace them.
+        skipInitialPersistenceRef.current = true;
+        setSaveStatus('error');
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setSaveStatus('error');
+          console.error('Não foi possível carregar o Rider vinculado ao projeto:', cause);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setProjectRiderReady(true);
+        void store.close();
+      });
+    return () => { cancelled = true; void store.close(); };
+  }, [projectId]);
+
   // Persist RiderState and expose the actual result to the save indicator.
   useEffect(() => {
-    // Do not overwrite unreadable/corrupt saved data on the initial render.
+    if (projectId) {
+      if (!projectRiderReady) return;
+      if (skipInitialPersistenceRef.current) {
+        skipInitialPersistenceRef.current = false;
+        return;
+      }
+      setSaveStatus('saving');
+      const store = new IndexedDbWorkspaceStore();
+      void store.saveProjectRider(projectId, state as unknown as Record<string, unknown>)
+        .then(() => {
+          // Keep the old project key as a recoverable migration copy for older builds.
+          saveRiderState(state, undefined, riderStorageKey);
+          setSaveStatus('saved');
+          window.top?.postMessage({ type: 'NAVARRO_RIDER_SAVED', projectId }, window.location.origin);
+        })
+        .catch((cause) => {
+          setSaveStatus('error');
+          console.error('Não foi possível salvar e sincronizar o Rider do projeto:', cause);
+        })
+        .finally(() => { void store.close(); });
+      return;
+    }
+
+    // A standalone Rider (not opened from a Library project) retains its own
+    // legacy workspace until it is explicitly attached to a Library project.
     if (skipInitialPersistenceRef.current) {
       skipInitialPersistenceRef.current = false;
       return;
     }
     setSaveStatus('saving');
     setSaveStatus(saveRiderState(state, undefined, riderStorageKey) ? 'saved' : 'error');
-  }, [state, riderStorageKey]);
+  }, [state, riderStorageKey, projectId, projectRiderReady]);
 
   // Auto-dismiss transient status toast
   useEffect(() => {
