@@ -650,7 +650,7 @@ export function IntegratedLibraryView({
       projects: current.projects.map((project) => project.id === projectId
         ? { ...project, metadata: { ...(project.metadata ?? {}), coverVariant: variant }, updatedAt: now }
         : project),
-    }) : current as WorkspaceSnapshot);
+    }) : snapshot!);
     setCoverPickerTarget(null);
     setNotice(text('Capa do projeto atualizada.', 'Project cover updated.'));
   };
