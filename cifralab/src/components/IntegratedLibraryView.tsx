@@ -511,7 +511,8 @@ export function IntegratedLibraryView({
 
   const saveProjectThumbnail = async (file: File) => {
     const targetId = thumbnailTarget;
-    if (!targetId || !snapshot) return;
+    const fallbackSnapshot = snapshot;
+    if (!targetId || !fallbackSnapshot) return;
     if (!file.type.startsWith('image/')) {
       setError(text('Escolha um arquivo de imagem.', 'Choose an image file.'));
       return;
@@ -537,7 +538,7 @@ export function IntegratedLibraryView({
         projects: current.projects.map((project) => project.id === targetId
           ? { ...project, metadata: { ...(project.metadata ?? {}), coverDataUrl }, updatedAt: now }
           : project),
-      }) : snapshot);
+      }) : fallbackSnapshot);
       setNotice(text('Miniatura do projeto atualizada.', 'Project thumbnail updated.'));
     } catch (cause) {
       setError(errorMessage(cause, 'Não foi possível processar a imagem.', 'Unable to process this image.'));
@@ -548,6 +549,8 @@ export function IntegratedLibraryView({
   };
 
   const removeProjectThumbnail = async (projectId: string) => {
+    const fallbackSnapshot = snapshot;
+    if (!fallbackSnapshot) return;
     const now = new Date().toISOString();
     await commitSnapshot((current) => current ? ({
       ...current,
@@ -557,7 +560,7 @@ export function IntegratedLibraryView({
         delete metadata.coverDataUrl;
         return { ...project, metadata, updatedAt: now };
       }),
-    }) : snapshot);
+    }) : fallbackSnapshot);
     setThumbnailTarget(null);
     setNotice(text('Miniatura padrão restaurada.', 'Default thumbnail restored.'));
   };
