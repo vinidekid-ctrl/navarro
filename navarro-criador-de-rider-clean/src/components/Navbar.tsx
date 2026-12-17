@@ -29,6 +29,7 @@ interface NavbarProps {
   equipmentsCount: number;
   connectionsCount: number;
   saveStatus: 'saving' | 'saved' | 'error';
+  projectLinked: boolean;
   warnings: RiderWarning[];
   canUndo: boolean;
   canRedo: boolean;
@@ -53,6 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   equipmentsCount,
   connectionsCount,
   saveStatus,
+  projectLinked,
   warnings,
   canUndo,
   canRedo,
@@ -74,18 +76,24 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isInPreview = state.activeTab === 'previa';
   const saveStatusPresentation = {
     saving: {
-      label: isEnglish ? 'Saving' : 'Salvando',
-      title: isEnglish ? 'Saving changes in this browser' : 'Salvando alterações no navegador',
+      label: projectLinked ? (isEnglish ? 'Syncing' : 'Sincronizando') : (isEnglish ? 'Saving' : 'Salvando'),
+      title: projectLinked
+        ? (isEnglish ? 'Saving this Rider and synchronizing it with its Library project' : 'Salvando este Rider e sincronizando com o projeto correspondente na Biblioteca')
+        : (isEnglish ? 'Saving changes in this browser' : 'Salvando alterações no navegador'),
       dotClass: 'bg-amber-400',
     },
     saved: {
-      label: isEnglish ? 'Saved' : 'Salvo',
-      title: isEnglish ? 'Changes saved automatically in this browser' : 'Alterações salvas automaticamente no navegador',
+      label: projectLinked ? (isEnglish ? 'Synced' : 'Sincronizado') : (isEnglish ? 'Saved' : 'Salvo'),
+      title: projectLinked
+        ? (isEnglish ? 'Saved in its own project record and synchronized with the Library' : 'Salvo no registro próprio deste projeto e sincronizado com a Biblioteca')
+        : (isEnglish ? 'Changes saved automatically in this browser' : 'Alterações salvas automaticamente no navegador'),
       dotClass: 'bg-emerald-400',
     },
     error: {
-      label: isEnglish ? 'Save failed' : 'Falha ao salvar',
-      title: isEnglish ? 'Could not save. Export a JSON backup to avoid losing changes.' : 'Não foi possível salvar. Exporte um backup JSON para evitar perder alterações.',
+      label: projectLinked ? (isEnglish ? 'Sync failed' : 'Falha na sincronização') : (isEnglish ? 'Save failed' : 'Falha ao salvar'),
+      title: projectLinked
+        ? (isEnglish ? 'Could not save and synchronize this project Rider. Export a JSON backup.' : 'Não foi possível salvar e sincronizar o Rider deste projeto. Exporte um backup JSON.')
+        : (isEnglish ? 'Could not save. Export a JSON backup to avoid losing changes.' : 'Não foi possível salvar. Exporte um backup JSON para evitar perder alterações.'),
       dotClass: 'bg-red-400',
     },
   }[saveStatus];
