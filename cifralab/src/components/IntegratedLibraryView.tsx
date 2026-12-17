@@ -934,10 +934,13 @@ export function IntegratedLibraryView({
     return (
       <article key={material.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 min-w-0">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
-            <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
-            {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+          <div className="flex min-w-0 items-start gap-2">
+            {!inTrash && <input type="checkbox" checked={selectedMaterialIds.includes(material.id)} onChange={() => toggleMaterialSelection(material.id)} aria-label={text('Selecionar ' + material.title, 'Select ' + material.title)} className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" />}
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
+              <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
+              {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+            </div>
           </div>
           <span className="text-[10px] text-[var(--studio-muted)] shrink-0">{formatDate(material.updatedAt, language)}</span>
         </div>
@@ -1246,6 +1249,8 @@ export function IntegratedLibraryView({
               <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as MaterialFilter)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm">
                 <option value="all">{text("Todos os tipos", "All types")}</option>
                 <option value="song">{text('Músicas', 'Songs')}</option>
+                <option value="chord">{text('Acordes', 'Chords')}</option>
+                <option value="tablature">Tablaturas</option>
                 <option value="note">{text("Notas", "Notes")}</option>
                 <option value="document">{text("Documentos", "Documents")}</option>
                 <option value="rider">Riders</option>
@@ -1259,10 +1264,23 @@ export function IntegratedLibraryView({
                 <option value="all">{text("Todas as coleções", "All collections")}</option>
                 {snapshot?.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
               </select>
+              <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
               <div className="inline-flex border border-[var(--studio-border)] rounded-lg p-1">
                 <button type="button" onClick={() => setLayout('grid')} aria-label={text("Visualização em grade", "Grid view")} className={`p-1.5 rounded ${layout === 'grid' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><Grid2X2 className="w-4 h-4" /></button>
                 <button type="button" onClick={() => setLayout('list')} aria-label={text("Visualização em lista", "List view")} className={`p-1.5 rounded ${layout === 'list' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><List className="w-4 h-4" /></button>
               </div>
+            </div>
+          )}
+
+          {section === 'all' && selectedMaterialIds.length > 0 && (
+            <div className="studio-card flex flex-wrap items-center gap-2 p-3">
+              <span className="mr-auto text-sm font-medium text-[var(--studio-text)]">{countLabel(selectedMaterialIds.length, 'item selecionado', 'itens selecionados', 'selected item', 'selected items')}</span>
+              <select value={bulkCollectionTarget} onChange={(event) => setBulkCollectionTarget(event.target.value)} className="max-w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-2 py-2 text-xs"><option value="">{text('Mover para pasta…', 'Move to folder…')}</option>{visibleCollections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select>
+              <button type="button" disabled={!bulkCollectionTarget} onClick={() => void moveSelectedToCollection()} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-xs disabled:opacity-40">{text('Mover', 'Move')}</button>
+              <select value={bulkProjectTarget} onChange={(event) => setBulkProjectTarget(event.target.value)} className="max-w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-2 py-2 text-xs"><option value="">{text('Mover para projeto…', 'Move to project…')}</option>{projectRecords.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>
+              <button type="button" disabled={!bulkProjectTarget} onClick={() => void moveSelectedToProject()} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-xs disabled:opacity-40">{text('Mover', 'Move')}</button>
+              <button type="button" onClick={() => void moveSelectedToTrash()} className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-500"><Trash2 className="h-3.5 w-3.5" />{text('Excluir', 'Delete')}</button>
+              <button type="button" onClick={() => setSelectedMaterialIds([])} className="rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]" aria-label={text('Limpar seleção', 'Clear selection')}><X className="h-4 w-4" /></button>
             </div>
           )}
 
@@ -1277,7 +1295,9 @@ export function IntegratedLibraryView({
             </div>
           )}
 
-          {visibleMaterials.length === 0 ? (
+          {section === 'trash' ? (
+            trashEntries.length === 0 ? <div className="studio-card p-8 text-center text-sm text-[var(--studio-muted)]">{text('A Lixeira está vazia.', 'Trash is empty.')}</div> : <div className="space-y-2">{trashEntries.map(renderTrashEntry)}</div>
+          ) : visibleMaterials.length === 0 ? (
             <div className="studio-card p-8 text-center text-sm text-[var(--studio-muted)]">{text('Nenhum material encontrado.', 'No items found.')}</div>
           ) : (
             <div className={layout === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3' : 'space-y-2'}>
@@ -1289,6 +1309,8 @@ export function IntegratedLibraryView({
           )}
         </>
       )}
+      {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
+      {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : text('Renomear pasta', 'Rename folder')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
     </div>
   );
