@@ -209,7 +209,7 @@ export function MusicDocumentEditor({
 
   const saveDocument = useCallback(async () => {
     const store = storeRef.current;
-    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0)) return;
+    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim())) return;
     setStatus('saving');
     setError('');
     try {
