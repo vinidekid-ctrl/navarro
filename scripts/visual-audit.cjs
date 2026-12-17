@@ -143,8 +143,8 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
         // Reopen the primary project and load the app's own editable demo data (11 devices, 10 connections).
         await frame.getByRole('button', { name: new RegExp(auditProjectName) }).click();
-        await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ state: 'visible' });
-        await openRider();
+        await frame.getByRole('button', { name: 'Criar Rider do show' }).click();
+        await page.locator('.nv-app-shell').waitFor({ state: 'visible' });
         await page.getByTestId('nav-card-dados').waitFor({ state: 'visible' });
         await page.locator('details').filter({ has: page.getByTestId('load-demo-button') }).locator('summary').click();
         await page.getByTestId('load-demo-button').click();
