@@ -159,7 +159,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await page.getByTestId('overlay-modal-dados').getByRole('button', { name: 'Voltar ao mapa' }).click();
 
         await page.getByTestId('nav-card-equipamentos').click();
-        await page.getByText('Microfone Vocal', { exact: true }).waitFor({ state: 'visible' });
+        await page.getByRole('heading', { name: 'Microfone Vocal' }).waitFor({ state: 'visible' });
         await capture('rider-equipamentos', page.locator('.nv-app-shell'));
         await auditA11y('rider-equipamentos', viewport.name, page.locator('.nv-app-shell'));
         await page.getByTestId('overlay-modal-equipamentos').getByRole('button', { name: 'Voltar ao mapa' }).click();
