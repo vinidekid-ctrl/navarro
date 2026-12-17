@@ -9,6 +9,12 @@ on:
       - "shared/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch to publish to the beta Pages site"
+        required: true
+        default: "design/navarro-visual-audit-dec17"
+        type: string
 
 permissions:
   contents: read
@@ -29,7 +35,7 @@ jobs:
       - name: Checkout selected NAVARRO source
         uses: actions/checkout@v4
         with:
-          ref: ${{ contains(github.event.head_commit.message, '[deploy-visual-audit]') && 'design/navarro-visual-audit-dec17' || 'main' }}
+          ref: ${{ inputs.source_ref || (contains(github.event.head_commit.message, '[deploy-visual-audit]') && 'design/navarro-visual-audit-dec17' || 'main') }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
