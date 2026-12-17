@@ -156,20 +156,23 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await page.waitForTimeout(1000);
         await capture('rider-preenchido', page.locator('.nv-app-shell'));
         await auditA11y('rider-preenchido', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('overlay-modal-dados').getByRole('button', { name: 'Voltar ao mapa' }).click();
 
         await page.getByTestId('nav-card-equipamentos').click();
         await page.getByText('Microfone Vocal', { exact: true }).waitFor({ state: 'visible' });
         await capture('rider-equipamentos', page.locator('.nv-app-shell'));
         await auditA11y('rider-equipamentos', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('overlay-modal-equipamentos').getByRole('button', { name: 'Voltar ao mapa' }).click();
         await page.getByTestId('nav-card-cabos').click();
         await page.getByText('Baixo -> Pedal', { exact: true }).waitFor({ state: 'visible' });
         await capture('rider-conexoes', page.locator('.nv-app-shell'));
         await auditA11y('rider-conexoes', viewport.name, page.locator('.nv-app-shell'));
+        await page.getByTestId('overlay-modal-cabos').getByRole('button', { name: 'Voltar ao mapa' }).click();
         await page.getByTestId('nav-card-infra').click();
         await page.getByTestId('house-power-outlets-section').waitFor({ state: 'visible' });
         await capture('rider-infraestrutura', page.locator('.nv-app-shell'));
         await auditA11y('rider-infraestrutura', viewport.name, page.locator('.nv-app-shell'));
-        await page.getByTestId('nav-card-dados').click();
+        await page.getByTestId('overlay-modal-infra').getByRole('button', { name: 'Voltar ao mapa' }).click();
 
         const collapseInspector = page.getByRole('button', { name: 'Recolher inspetor' });
         if (await collapseInspector.isVisible().catch(() => false)) {
