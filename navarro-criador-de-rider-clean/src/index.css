@@ -276,11 +276,11 @@
 
 /* Accessible light-theme bridge for legacy dark utility surfaces. */
 :root[data-theme="light"] {
-  --nv-bg: #F2F1EE;
-  --nv-surface-1: #FFFFFF;
-  --nv-surface-2: #F8F7F4;
-  --nv-surface-3: #EEECE7;
-  --nv-surface-raised: #FFFFFF;
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-subtle);
+  --nv-surface-3: var(--navarro-raised);
+  --nv-surface-raised: var(--navarro-panel);
 }
 :root[data-theme="light"] .nv-workbench {
   background-color: var(--nv-bg);
