@@ -340,54 +340,7 @@ export function IntegratedLibraryView({
     previousProjectIdRef.current = projectId;
   }, [projectId, initialSection]);
 
-  useEffect(() => {
-    if (!workspaceLoaded || !snapshot || !storeRef.current) return;
 
-    const usedVariants = new Set<number>();
-    let changed = false;
-    const now = new Date().toISOString();
-    const projects = snapshot.projects.map((project) => {
-      if (project.deletedAt) return project;
-
-      const saved = project.metadata?.coverVariant;
-      const hasCurrentPalette = project.metadata?.coverPaletteVersion === 'distinct-20' &&
-        typeof saved === 'number' && Number.isInteger(saved) &&
-        saved >= 0 && saved < PROJECT_COVER_COUNT;
-      let variant = hasCurrentPalette && !usedVariants.has(saved as number)
-        ? saved as number
-        : -1;
-
-      if (variant < 0) {
-        const firstChoice = stableCoverIndex(project.id);
-        for (let offset = 0; offset < PROJECT_COVER_COUNT; offset += 1) {
-          const candidate = (firstChoice + offset) % PROJECT_COVER_COUNT;
-          if (!usedVariants.has(candidate)) {
-            variant = candidate;
-            break;
-          }
-        }
-        // Projects beyond the first 20 necessarily reuse a palette entry.
-        if (variant < 0) variant = firstChoice;
-      }
-
-      usedVariants.add(variant);
-      if (hasCurrentPalette && saved === variant) return project;
-
-      changed = true;
-      return {
-        ...project,
-        metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: 'distinct-20' },
-        updatedAt: now,
-      };
-    });
-
-    if (!changed) return;
-    void commitSnapshot((current) => current ? ({
-      ...current,
-      projects,
-      workspace: { ...current.workspace, updatedAt: now },
-    }) : snapshot).catch(() => undefined);
-  }, [workspaceLoaded, snapshot, commitSnapshot]);
 
   useEffect(() => {
     if (riderRefreshKey > 0) setRiderStorageRevision((revision) => revision + 1);
@@ -485,6 +438,57 @@ export function IntegratedLibraryView({
       void store.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (!workspaceLoaded || !snapshot || !storeRef.current) return;
+
+    const normalizeProjectCovers = (sourceProjects: ProjectRecord[]): ProjectRecord[] => {
+      const usedVariants = new Set<number>();
+      const now = new Date().toISOString();
+      return sourceProjects.map((project) => {
+        if (project.deletedAt) return project;
+
+        const saved = project.metadata?.coverVariant;
+        const hasCurrentPalette = project.metadata?.coverPaletteVersion === 'distinct-20' &&
+          typeof saved === 'number' && Number.isInteger(saved) &&
+          saved >= 0 && saved < PROJECT_COVER_COUNT;
+        let variant = hasCurrentPalette && !usedVariants.has(saved as number)
+          ? saved as number
+          : -1;
+
+        if (variant < 0) {
+          const firstChoice = stableCoverIndex(project.id);
+          for (let offset = 0; offset < PROJECT_COVER_COUNT; offset += 1) {
+            const candidate = (firstChoice + offset) % PROJECT_COVER_COUNT;
+            if (!usedVariants.has(candidate)) {
+              variant = candidate;
+              break;
+            }
+          }
+          // Projects beyond the first 20 necessarily reuse a palette entry.
+          if (variant < 0) variant = firstChoice;
+        }
+
+        usedVariants.add(variant);
+        if (hasCurrentPalette && saved === variant) return project;
+
+        return {
+          ...project,
+          metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: 'distinct-20' },
+          updatedAt: now,
+        };
+      });
+    };
+
+    const migratedProjects = normalizeProjectCovers(snapshot.projects);
+    if (JSON.stringify(migratedProjects) === JSON.stringify(snapshot.projects)) return;
+
+    void commitSnapshot((current) => current ? ({
+      ...current,
+      projects: normalizeProjectCovers(current.projects),
+      workspace: { ...current.workspace, updatedAt: new Date().toISOString() },
+    }) : snapshot).catch(() => undefined);
+  }, [workspaceLoaded, snapshot, commitSnapshot]);
 
   // Keep the new global library up to date with records created by the existing CifraLab editors.
   // Removed legacy records are retained; deletion is managed through the recoverable trash.
