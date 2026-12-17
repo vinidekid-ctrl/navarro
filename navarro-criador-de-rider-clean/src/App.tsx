@@ -617,6 +617,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
         equipmentsCount={state.equipments.length}
         connectionsCount={state.connections.length}
         saveStatus={saveStatus}
+        projectLinked={Boolean(projectId)}
         warnings={warnings}
         canUndo={canUndo}
         canRedo={canRedo}
