@@ -19,6 +19,7 @@ import {
   LayoutTemplate,
   BookmarkPlus,
   MoreHorizontal,
+  Save,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -29,6 +30,7 @@ interface NavbarProps {
   equipmentsCount: number;
   connectionsCount: number;
   saveStatus: 'saving' | 'saved' | 'error';
+  onSave: () => void;
   projectLinked: boolean;
   warnings: RiderWarning[];
   canUndo: boolean;
@@ -54,6 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   equipmentsCount,
   connectionsCount,
   saveStatus,
+  onSave,
   projectLinked,
   warnings,
   canUndo,
@@ -139,6 +142,19 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         <div className="ml-auto flex shrink-0 items-center justify-end gap-1">
+          <button
+            type="button"
+            data-testid="save-rider-button"
+            onClick={onSave}
+            disabled={saveStatus === 'saving'}
+            aria-label={isEnglish ? 'Save Rider to Library' : 'Salvar Rider na Biblioteca'}
+            title={isEnglish ? 'Save Rider to Library' : 'Salvar Rider na Biblioteca'}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--nv-brand-border)] bg-[var(--nv-brand-soft)] px-3 text-xs font-semibold text-[var(--nv-brand-text)] transition hover:bg-[var(--nv-brand)] hover:text-white disabled:cursor-wait disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            <span>{isEnglish ? 'Save' : 'Salvar'}</span>
+          </button>
+
           <span
             data-testid="save-status-badge"
             role="status"
