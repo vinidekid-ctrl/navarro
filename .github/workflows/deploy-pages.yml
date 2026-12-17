@@ -2,9 +2,7 @@ name: Deploy NAVARRO to GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-      - design/navarro-visual-audit-dec17
+    branches: [main]
     paths:
       - "navarro-criador-de-rider-clean/**"
       - "cifralab/**"
@@ -28,8 +26,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout selected branch
+      - name: Checkout selected NAVARRO source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ contains(github.event.head_commit.message, '[deploy-visual-audit]') && 'design/navarro-visual-audit-dec17' || 'main' }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
