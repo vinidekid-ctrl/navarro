@@ -754,6 +754,7 @@ export function IntegratedLibraryView({
         }
         return { ...current, projects: current.projects.filter((item) => item.id !== entry.entityId), collections: current.collections.filter((item) => !childCollectionIds.has(item.id)), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)), trash: current.trash.filter((item) => item.id !== entry.id && !(item.entityType === 'collection' && childCollectionIds.has(item.entityId))).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)) })) };
       });
+      if (entry.entityType === 'project') { try { globalThis.localStorage.removeItem(getProjectRiderStorageKey(entry.entityId)); } catch { /* local storage may be unavailable. */ } }
       setNotice(text('Item excluído definitivamente.', 'Item permanently deleted.'));
     } catch { /* commitSnapshot displays the storage error. */ }
   };
@@ -983,13 +984,13 @@ export function IntegratedLibraryView({
                   className="max-w-36 text-xs rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-muted)] px-2 py-1.5"
                 >
                   <option value="all">{text("+ Coleção", "+ Collection")}</option>
-                  {snapshot.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
+                  {snapshot.collections.filter((collection) => !collection.deletedAt).map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
                 </select>
               )}
               {snapshot && snapshot.projects.length > 0 && (
                 <select aria-label={text("Adicionar a um projeto", "Add to a project")} defaultValue="all" onChange={(event) => { void addToProject(material.id, event.target.value); event.target.value = 'all'; }} className="max-w-36 text-xs rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-muted)] px-2 py-1.5">
                   <option value="all">{text("+ Projeto", "+ Project")}</option>
-                  {snapshot.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                  {snapshot.projects.filter((project) => !project.deletedAt).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
               )}
               </div>
@@ -1042,7 +1043,7 @@ export function IntegratedLibraryView({
         <div>
           <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">NAVARRO / WORKSPACE</p>
           <h2 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{text('Projetos', 'Projects')}</h2>
-          <p className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(snapshot?.projects.length ?? 0, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
+          <p className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(projectRecords.length, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-[var(--studio-muted)]">{saving ? text('Salvando...', 'Saving...') : text('Salvo neste dispositivo', 'Saved on this device')}</span>
@@ -1313,7 +1314,7 @@ export function IntegratedLibraryView({
         </>
       )}
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
-      {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : text('Renomear pasta', 'Rename folder')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
+      {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onKeyDown={(event) => { if (event.key === 'Escape') { setRenameTarget(null); setRenameError(null); } }} onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : text('Renomear pasta', 'Rename folder')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
     </div>
   );
