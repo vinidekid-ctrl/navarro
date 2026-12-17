@@ -669,7 +669,7 @@ export function MusicDocumentEditor({
 
 
   return (
-    <div className={`music-workspace ${viewMode === 'preview' ? 'is-preview' : ''} ${activeToolPanelMode === 'identifier' || activeToolPanelMode === 'circle' ? 'has-inspector-tool' : ''} ${isInspectorOpen ? 'is-inspector-open' : ''}`} onKeyDown={(event) => { if (isInspectorOpen && event.key === 'Escape') { event.stopPropagation(); setIsInspectorOpen(false); } }}>
+    <div className={`music-workspace ${viewMode === 'preview' ? 'is-preview' : ''} ${activeToolPanelMode === 'identifier' || activeToolPanelMode === 'circle' ? 'has-inspector-tool' : ''} ${isInspectorOpen ? 'is-inspector-open' : ''}`}>
       <aside className="music-tool-rail" aria-label={isEn ? 'Document tools' : 'Ferramentas do documento'}>
         <button type="button" className="music-tool-button active" onClick={() => textareaRefs.current[0]?.focus()} title={isEn ? 'Text' : 'Texto'}><Music2 size={17} /><span>{isEn ? 'Text' : 'Texto'}</span></button>
         <button type="button" className="music-tool-button" onClick={() => setShowChordPicker(true)} title={isEn ? 'Insert chord' : 'Inserir acorde'}><Plus size={17} /><span>{isEn ? 'Chord' : 'Acorde'}</span></button>
