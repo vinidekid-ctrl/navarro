@@ -210,6 +210,16 @@ export function MusicDocumentEditor({
   const saveDocument = useCallback(async () => {
     const store = storeRef.current;
     if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim())) return;
+    if (externalMusicUrl.trim()) {
+      try {
+        const parsedUrl = new URL(externalMusicUrl.trim());
+        if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') throw new Error('Unsupported URL protocol.');
+      } catch {
+        setStatus('error');
+        setError(isEn ? 'Enter a valid music link starting with https:// or http://.' : 'Informe um link válido começando com https:// ou http://.');
+        return;
+      }
+    }
     setStatus('saving');
     setError('');
     try {
