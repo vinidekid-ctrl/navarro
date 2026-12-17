@@ -55,10 +55,15 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await globalNav.getByRole('button', { name: 'Rider Técnico' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'visible' });
         await capture('rider', page.locator('.nv-app-shell'));
+        const collapseInspector = page.getByRole('button', { name: 'Recolher inspetor' });
+        if (await collapseInspector.isVisible().catch(() => false)) {
+          await collapseInspector.click();
+          await capture('rider-canvas', page.locator('.nv-app-shell'));
+        }
 
         await globalNav.getByRole('button', { name: 'CifraLab' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'detached' });
-        await frame.locator('main').waitFor({ state: 'visible' });
+        await frame.locator('.music-document-main').waitFor({ state: 'visible' });
         await capture('cifralab', frame.locator('body'));
       } catch (error) {
         results.push({ viewport: viewport.name, width: viewport.width, error: error.message });
