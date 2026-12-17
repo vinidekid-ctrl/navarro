@@ -1316,6 +1316,7 @@ export function IntegratedLibraryView({
                             <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Documento', 'Document')}</p>
                             <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-1 truncate">{material.title}</h5>
                             {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+                            {getExternalMusicUrl(material) && <a href={getExternalMusicUrl(material) ?? undefined} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--studio-accent-text)] hover:underline"><ExternalLink className="h-3 w-3" />{text('Abrir música', 'Open track')}</a>}
                           </div>
                           <details className="relative shrink-0" onClick={(event) => event.stopPropagation()}>
                             <summary aria-label={text('Ações do documento', 'Document actions')} className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do documento', 'Document actions')}</span><MoreHorizontal className="w-4 h-4" aria-hidden="true" /></summary>
