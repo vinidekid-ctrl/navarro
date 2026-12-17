@@ -97,6 +97,7 @@ function getExternalMusicUrl(material: MaterialRecord): string | null {
   return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
 }
 
+// Stable project-ID seeding keeps default covers distinct across the first 20 active projects.
 const PROJECT_COVER_COUNT = 20;
 const PROJECT_COVER_PALETTES = [
   { background: '#E8E4DA', ink: '#202326', accent: '#C94B45' },
