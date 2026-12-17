@@ -1284,7 +1284,7 @@ export default function App() {
 
   const navigate = (area: NavarroArea) => setActiveArea(area);
   const showGlobalRail = true;
-  const projectsUrl = '/cifralab/?navarroView=projects';
+  const projectsUrl = `${import.meta.env.BASE_URL}cifralab/?navarroView=projects`;
 
   const syncEmbeddedNavigation = () => {
     const frameWindow = projectsFrameRef.current?.contentWindow;
