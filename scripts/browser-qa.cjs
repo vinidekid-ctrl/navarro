@@ -87,6 +87,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     process.stdout.write('First project created. Opening its Rider...\\n');
     await openRider();
     await page.locator('#artistName').fill('Synthetic Artist Alpha');
+    await page.getByRole('button', { name: 'Voltar ao mapa' }).click();
     await page.getByTestId('save-rider-button').click();
     await waitForSaved();
     process.stdout.write('First Rider saved. Checking browser history...\\n');
