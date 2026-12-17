@@ -529,7 +529,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
       {isDark && !sheetMode && (
         <div className="w-full py-1.5 px-4 text-center text-xs font-semibold tracking-wider uppercase rounded-t-xl border border-b-0 bg-[#14171a] border-white/10 text-zinc-300 flex items-center justify-between gap-2">
           <span className="text-[10px] text-zinc-400 tracking-[0.14em]">PALCO / VISTA DO PÚBLICO</span>
-          <span className="text-[10px] font-medium tracking-wide text-zinc-500 truncate hidden sm:inline">
+          <span className="text-[10px] font-medium tracking-wide text-zinc-400 truncate hidden sm:inline">
             Área delimitada = recorte A4
           </span>
           <span className="text-[10px] text-zinc-400 font-mono tabular-nums">
@@ -1434,7 +1434,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                             onPortClick?.(eq.id, port, e);
                           }}
                           title={getPortTitle(eq.id, port)}
-                          aria-label={`${eq.name}: ${getPortTitle(eq.id, port)}`}
+                          aria-label={`${formatShortPortLabel(port, stageConfig.compactMode)} — ${eq.name}: ${getPortTitle(eq.id, port)}`}
                           className={`h-4 min-w-[16px] px-1.5 rounded-sm border text-[8px] font-mono font-semibold flex items-center justify-center transition whitespace-nowrap ${
                             isPointA || isPointB
                               ? 'bg-amber-400 border-amber-200 text-black scale-125'
@@ -1445,7 +1445,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                                   : 'bg-amber-950/60 border-amber-400/55 text-amber-200 hover:bg-amber-400 hover:text-black'
                                 : 'bg-[var(--nv-brand-soft)] border-[var(--nv-brand)]/55 text-[var(--nv-brand)] hover:bg-[var(--nv-brand)] hover:text-white'
                               : isPwr
-                              ? 'bg-amber-600 border-amber-800 text-white hover:bg-amber-500'
+                              ? 'bg-amber-600 border-amber-800 text-slate-950 hover:bg-amber-500'
                               : 'bg-blue-600 border-blue-800 text-white hover:bg-blue-500'
                           }`}
                         >
@@ -1545,7 +1545,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                                 : sheetMode
                                 ? 'text-[7.5px]'
                                 : 'text-[9px]'
-                            } ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}
+                            } ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}
                             title={eq.identification}
                           >
                             {eq.identification}
@@ -1621,7 +1621,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                             onPortClick?.(eq.id, port, e);
                           }}
                           title={getPortTitle(eq.id, port)}
-                          aria-label={`${eq.name}: ${getPortTitle(eq.id, port)}`}
+                          aria-label={`${formatShortPortLabel(port, stageConfig.compactMode)} — ${eq.name}: ${getPortTitle(eq.id, port)}`}
                           className={`h-4 min-w-[16px] px-1.5 rounded-sm border text-[8px] font-mono font-semibold flex items-center justify-center transition whitespace-nowrap ${
                             isPointA || isPointB
                               ? 'bg-amber-400 border-amber-200 text-black scale-125'
@@ -1634,8 +1634,8 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                               : isPwr
                               ? isPwrBusy
                                 ? 'bg-rose-600 border-rose-800 text-white'
-                                : 'bg-amber-600 border-amber-800 text-white hover:bg-amber-500'
-                              : 'bg-amber-600 border-amber-800 text-white hover:bg-amber-500'
+                                : 'bg-amber-600 border-amber-800 text-slate-950 hover:bg-amber-500'
+                              : 'bg-amber-600 border-amber-800 text-slate-950 hover:bg-amber-500'
                           }`}
                         >
                           {formatShortPortLabel(port, stageConfig.compactMode)}
