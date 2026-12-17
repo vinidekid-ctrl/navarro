@@ -190,7 +190,12 @@ export function IntegratedLibraryView({
     const handleProjectContext = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data;
-      if (!data || typeof data !== 'object' || data.type !== 'NAVARRO_PROJECT_CONTEXT') return;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'NAVARRO_RIDER_REFRESH') {
+        setRiderStorageRevision((revision) => revision + 1);
+        return;
+      }
+      if (data.type !== 'NAVARRO_PROJECT_CONTEXT') return;
       const projectId = typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null;
       setRequestedProjectId(projectId);
       setSelectedProjectId(projectId);
