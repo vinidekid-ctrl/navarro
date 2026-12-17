@@ -1216,7 +1216,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
         <section aria-labelledby="navarro-workspaces-heading" className="mt-6 sm:mt-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h2 id="navarro-workspaces-heading" className="font-display text-xl font-semibold tracking-[-0.04em] sm:text-3xl">{language === 'en' ? 'Tools to make it happen.' : 'Ferramentas para fazer acontecer.'}</h2>
+                <h2 id="navarro-workspaces-heading" className="font-display text-lg font-semibold tracking-[-0.04em] sm:text-3xl">{language === 'en' ? 'Tools to make it happen.' : 'Ferramentas para fazer acontecer.'}</h2>
             </div>
           </div>
 
