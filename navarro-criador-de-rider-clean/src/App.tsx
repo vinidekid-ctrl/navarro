@@ -1265,10 +1265,10 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
 
             <button type="button" onClick={() => onNavigate('cifralab')} className="group flex min-h-[270px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:min-h-0">
               <div className="relative flex aspect-[2.25/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#6B9E82] p-5 text-[#17211B] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
-                <div className="absolute -right-10 -top-8 h-44 w-44 rounded-full border-[2px] border-[#17211B]/70" aria-hidden="true" />
-                <div className="absolute right-3 top-5 h-32 w-32 rounded-full border-[16px] border-[#17211B] transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
-                <div className="absolute right-[3.1rem] top-[3.1rem] h-12 w-12 rounded-full bg-[#F0EEE8]" aria-hidden="true" />
-                <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'COMPOSITION LAB' : 'LABORATÓRIO DE COMPOSIÇÃO'}</span>
+                <div className="absolute -right-14 -top-8 h-40 w-40 rounded-full border-[2px] border-[#17211B]/70" aria-hidden="true" />
+                <div className="absolute right-0 top-7 h-28 w-28 rounded-full border-[12px] border-[#17211B] transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
+                <div className="absolute right-[2.25rem] top-[2.25rem] h-9 w-9 rounded-full bg-[#F0EEE8]" aria-hidden="true" />
+                <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'COMPOSITION STUDIO' : 'ESTÚDIO DE COMPOSIÇÃO'}</span>
                 <div className="relative">
                   <p className="font-display text-[clamp(1.7rem,3vw,2.7rem)] font-bold leading-[0.82] tracking-[-0.04em]">{language === 'en' ? <>FIND THE<br />TONE.</> : <>ENCONTRE<br />O TOM.</>}</p>
                   <p className="mt-3 font-mono text-[9px] font-bold uppercase tracking-[0.18em]">{language === 'en' ? 'Harmony · Chords · Tabs' : 'Harmonia · Acordes · Tablaturas'}</p>
