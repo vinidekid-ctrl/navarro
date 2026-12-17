@@ -229,7 +229,7 @@ export function IntegratedLibraryView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<WorkspaceSnapshot | null>(null);
-  const [section, setSection] = useState<LibrarySection>(() => (projectId || new URLSearchParams(window.location.search).get('projectId')) ? 'projects' : initialSection ?? 'overview');
+  const [section, setSection] = useState<LibrarySection>(() => initialSection ?? ((projectId || new URLSearchParams(window.location.search).get('projectId')) ? 'projects' : 'overview'));
   const [requestedProjectId, setRequestedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [riderStorageRevision, setRiderStorageRevision] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
@@ -237,12 +237,17 @@ export function IntegratedLibraryView({
   const previousProjectIdRef = useRef(projectId);
 
   useEffect(() => {
+    const projectChanged = previousProjectIdRef.current !== projectId;
     setRequestedProjectId(projectId);
     setSelectedProjectId(projectId);
-    if (previousProjectIdRef.current !== projectId) setSelectedProjectCollectionId(null);
+    if (projectChanged) {
+      setSelectedProjectCollectionId(null);
+      if (projectId) setSection('projects');
+    } else if (projectId && initialSection === 'overview') {
+      setSection('projects');
+    }
     previousProjectIdRef.current = projectId;
-    if (projectId) setSection('projects');
-  }, [projectId]);
+  }, [projectId, initialSection]);
 
   useEffect(() => {
     if (riderRefreshKey > 0) setRiderStorageRevision((revision) => revision + 1);
