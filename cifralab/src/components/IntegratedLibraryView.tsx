@@ -1210,6 +1210,7 @@ export function IntegratedLibraryView({
                 </p>
               </div>
             ) : (
+              <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder={text('Buscar projetos...', 'Search projects...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div>
                 <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
@@ -1227,6 +1228,7 @@ export function IntegratedLibraryView({
                   </article>;
                 })}
               </div>}
+              </div>
             )}
           </section>
         )
