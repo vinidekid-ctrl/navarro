@@ -118,6 +118,17 @@ jobs:
       - name: Install Chromium
         run: /tmp/navarro-playwright/node_modules/.bin/playwright install --with-deps chromium
 
+      - name: Start CifraLab production preview for the Rider proxy
+        working-directory: cifralab
+        run: |
+          bun run preview --host 127.0.0.1 --port 3001 > /tmp/cifralab-preview.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:3001/cifralab/ > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/cifralab-preview.log
+          exit 1
+
       - name: Start production preview
         run: |
           bun run preview --host 127.0.0.1 --port 4173 > /tmp/navarro-preview.log 2>&1 &
