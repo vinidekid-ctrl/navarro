@@ -57,7 +57,7 @@ function StudioApp() {
   }, []);
 
   const notifyGlobalNavigation = () => {
-    window.top?.postMessage({ type: 'NAVARRO_OPEN_CIFRALAB' }, window.location.origin);
+    window.top?.postMessage({ type: 'NAVARRO_OPEN_CIFRALAB', projectId: projectContextId }, window.location.origin);
   };
   const [instrument, setInstrument] = useState<InstrumentType>('guitar');
   const [guitarTuningId, setGuitarTuningId] = useState('guitar-standard');
