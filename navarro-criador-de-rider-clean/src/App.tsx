@@ -1309,6 +1309,50 @@ export default function App() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
     try { return localStorage.getItem(ACTIVE_PROJECT_STORAGE_KEY); } catch { return null; }
   });
+  type NavigationEntry = { area: NavarroArea; projectId: string | null };
+  const initialNavigationEntry: NavigationEntry = { area: 'home', projectId: activeProjectId };
+  const navigationEntriesRef = useRef<NavigationEntry[]>([initialNavigationEntry]);
+  const navigationIndexRef = useRef(0);
+  const [navigationIndex, setNavigationIndex] = useState(0);
+
+  const navigate = useCallback((area: NavarroArea, projectId: string | null = activeProjectId) => {
+    const current = navigationEntriesRef.current[navigationIndexRef.current];
+    if (current?.area === area && current.projectId === projectId) return;
+    const nextEntries = [
+      ...navigationEntriesRef.current.slice(0, navigationIndexRef.current + 1),
+      { area, projectId },
+    ];
+    const nextIndex = nextEntries.length - 1;
+    navigationEntriesRef.current = nextEntries;
+    navigationIndexRef.current = nextIndex;
+    setNavigationIndex(nextIndex);
+    window.history.pushState(
+      { ...(window.history.state ?? {}), navarroNavigation: { index: nextIndex, area, projectId } },
+      '',
+      window.location.href,
+    );
+    setActiveArea(area);
+    setActiveProjectId(projectId);
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    window.history.replaceState(
+      { ...(window.history.state ?? {}), navarroNavigation: { index: 0, area: activeArea, projectId: activeProjectId } },
+      '',
+      window.location.href,
+    );
+    const handlePopState = (event: PopStateEvent) => {
+      const entry = event.state?.navarroNavigation as (NavigationEntry & { index?: number }) | undefined;
+      if (!entry || !Number.isInteger(entry.index) || !['home', 'projects', 'rider', 'cifralab', 'settings'].includes(entry.area)) return;
+      const index = entry.index as number;
+      navigationIndexRef.current = index;
+      setNavigationIndex(index);
+      setActiveArea(entry.area);
+      setActiveProjectId(entry.projectId ?? null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -1344,21 +1388,20 @@ export default function App() {
         return;
       }
       if (data.type === 'NAVARRO_SELECT_PROJECT') {
-        setActiveProjectId(typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null);
+        navigate('projects', typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null);
         return;
       }
       if (data.type === 'NAVARRO_OPEN_RIDER' && typeof data.projectId === 'string' && data.projectId.trim()) {
-        setActiveProjectId(data.projectId);
-        setActiveArea('rider');
+        navigate('rider', data.projectId);
         return;
       }
       if (data.type === 'NAVARRO_OPEN_CIFRALAB') {
-        setActiveArea('cifralab');
+        navigate('cifralab');
       }
     };
     window.addEventListener('message', handleModuleMessage);
     return () => window.removeEventListener('message', handleModuleMessage);
-  }, [activeArea, activeProjectId]);
+  }, [activeArea, activeProjectId, navigate]);
 
   useEffect(() => {
     if (activeArea !== 'projects' && activeArea !== 'cifralab') return;
@@ -1381,7 +1424,8 @@ export default function App() {
     }
   }, [activeArea, activeProjectId]);
 
-  const navigate = (area: NavarroArea) => setActiveArea(area);
+  const canGoBack = navigationIndex > 0;
+  const canGoForward = navigationIndex < navigationEntriesRef.current.length - 1;
   const showGlobalRail = true;
   const projectsUrl = `${import.meta.env.BASE_URL}cifralab/`;
 
@@ -1407,7 +1451,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--nv-bg)]">
-      {showGlobalRail && <NavarroGlobalRail activeArea={activeArea} onNavigate={navigate} language={interfaceLanguage} />}
+      {showGlobalRail && <NavarroGlobalRail activeArea={activeArea} onNavigate={navigate} language={interfaceLanguage} canGoBack={canGoBack} canGoForward={canGoForward} onBack={() => window.history.back()} onForward={() => window.history.forward()} />}
       {activeArea === 'home' ? (
         <NavarroHome onNavigate={navigate} language={interfaceLanguage} />
       ) : activeArea === 'settings' ? (
