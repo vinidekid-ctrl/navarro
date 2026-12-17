@@ -8,7 +8,7 @@ import { defineConfig } from 'vite';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => ({
-  base: '/cifralab/',
+  base: process.env.GITHUB_PAGES === 'true' ? '/navarro/cifralab/' : '/cifralab/',
   plugins: [
     react(),
     tailwindcss(),
