@@ -22,7 +22,13 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await page.waitForFunction(() => ['Salvo', 'Sincronizado'].includes(document.querySelector('[data-testid="save-status-badge"]')?.getAttribute('aria-label') ?? ''), null, { timeout: 15000 });
   };
   const openProjects = async () => {
+    process.stdout.write('Clicking global Projects navigation...\\n');
     await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Projetos' }).click();
+    await page.waitForTimeout(1200);
+    process.stdout.write(`Iframe count: ${await page.locator('iframe').count()} | page text: ${(await page.locator('body').innerText()).slice(0, 500)}\\n`);
+    const frameText = await frame.locator('body').innerText().catch((error) => `iframe unavailable: ${error.message}`);
+    process.stdout.write(`CifraLab text: ${frameText.slice(0, 1200)}\\n`);
+    await page.screenshot({ path: path.join(artifactsDir, 'navarro-navigation-debug.png'), fullPage: true });
     await frame.locator('#navarro-project-name, #navarro-first-project-name').first().waitFor({ timeout: 15000 }).catch(async () => {
       await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ timeout: 10000 });
     });
