@@ -114,45 +114,44 @@ function StudioApp() {
     notifyGlobalNavigation();
   };
 
-  const handleSongSaved = (material: MaterialRecord) => {
+  const handleSongSaved = async (material: MaterialRecord) => {
     setSelectedSong(material);
     const collectionId = selectedSongCollectionId;
     if (!collectionId) return;
 
-    void (async () => {
-      const store = new IndexedDbWorkspaceStore();
-      try {
-        await store.updateSnapshot((snapshot) => {
-          if (!snapshot) throw new Error('Workspace NAVARRO ainda não foi inicializado.');
-          const alreadyLinked = snapshot.links.some((link) =>
-            link.subjectType === 'material' &&
-            link.subjectId === material.id &&
-            link.relation === 'in_collection' &&
-            link.targetId === collectionId,
-          );
-          if (alreadyLinked) return snapshot;
-          const now = new Date().toISOString();
-          const link: WorkspaceLink = {
-            id: `link_${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`,
-            subjectType: 'material',
-            subjectId: material.id,
-            relation: 'in_collection',
-            targetType: 'collection',
-            targetId: collectionId,
-            createdAt: now,
-          };
-          return {
-            ...snapshot,
-            workspace: { ...snapshot.workspace, updatedAt: now },
-            links: [...snapshot.links, link],
-          };
-        });
-      } catch (error) {
-        console.error('Não foi possível vincular o documento à pasta da música:', error);
-      } finally {
-        await store.close();
-      }
-    })();
+    const store = new IndexedDbWorkspaceStore();
+    try {
+      await store.updateSnapshot((snapshot) => {
+        if (!snapshot) throw new Error('Workspace NAVARRO ainda não foi inicializado.');
+        const alreadyLinked = snapshot.links.some((link) =>
+          link.subjectType === 'material' &&
+          link.subjectId === material.id &&
+          link.relation === 'in_collection' &&
+          link.targetId === collectionId,
+        );
+        if (alreadyLinked) return snapshot;
+        const now = new Date().toISOString();
+        const link: WorkspaceLink = {
+          id: `link_${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`,
+          subjectType: 'material',
+          subjectId: material.id,
+          relation: 'in_collection',
+          targetType: 'collection',
+          targetId: collectionId,
+          createdAt: now,
+        };
+        return {
+          ...snapshot,
+          workspace: { ...snapshot.workspace, updatedAt: now },
+          links: [...snapshot.links, link],
+        };
+      });
+    } catch (error) {
+      console.error('Não foi possível vincular o documento à pasta da música:', error);
+      throw error;
+    } finally {
+      await store.close();
+    }
   };
 
   const documentToolContent = documentTool === 'identifier' ? (
