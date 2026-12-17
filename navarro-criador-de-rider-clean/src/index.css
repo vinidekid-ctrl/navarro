@@ -479,3 +479,29 @@
   border-color: #a7f3d0;
   color: #047857;
 }
+
+
+/* Contrast refinements for populated Rider states. */
+:root[data-theme="dark"] .nv-app-shell [class*="text-zinc-500"] {
+  color: var(--nv-text-subtle) !important;
+}
+
+.nv-app-shell [class*="border-[var(--nv-brand)]"] > .tabular-nums.text-zinc-300 {
+  color: #FFFFFF !important;
+}
+
+:root[data-theme="light"] .nv-app-shell .text-amber-300 {
+  color: var(--nv-warning) !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-rose-950"] {
+  background-color: #FFF1F2 !important;
+  border-color: #FECDD3 !important;
+  color: #9F1239 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-emerald-950"] {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
