@@ -17,6 +17,7 @@ on:
       - "cifralab/**"
       - "shared/**"
       - "scripts/browser-qa.cjs"
+      - "scripts/visual-audit.cjs"
       - ".github/workflows/browser-qa.yml"
   workflow_dispatch:
 
