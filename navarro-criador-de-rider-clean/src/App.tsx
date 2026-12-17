@@ -17,6 +17,7 @@ import { PreviewExportTab } from './components/PreviewExportTab';
 import { TemplateLibraryModal } from './components/TemplateLibraryModal';
 import { normalizeImportedRiderState } from './utils/templateLibrary';
 import { getRiderStorageKey, loadRiderState, saveRiderState } from './utils/riderStorage';
+import { IndexedDbWorkspaceStore } from '../../shared/storage/indexedDbWorkspaceStore';
 import { triggerBlobDownload } from './utils/exportCapture';
 import {
   RiderHistoryStore,
@@ -91,6 +92,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>(() =>
     initialLoad.status === 'error' ? 'error' : 'saving'
   );
+  const [projectRiderReady, setProjectRiderReady] = useState(!projectId);
   const skipInitialPersistenceRef = useRef(initialLoad.status === 'error');
   const batchBaseStateRef = useRef<RiderState | null>(null);
 
@@ -326,16 +328,92 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
     setState,
   ]);
 
+  // Project-bound Riders use a dedicated IndexedDB record and update their
+  // Library material/link in the same transaction. localStorage is read only
+  // as a one-time migration path for Riders created by earlier beta versions.
+  useEffect(() => {
+    if (!projectId) {
+      setProjectRiderReady(true);
+      return;
+    }
+    let cancelled = false;
+    const store = new IndexedDbWorkspaceStore();
+    void store.loadProjectRider(projectId)
+      .then(async (saved) => {
+        if (cancelled) return;
+        if (saved) {
+          if (!saved.showDetails || typeof saved.showDetails !== 'object' || !Array.isArray(saved.equipments)) {
+            throw new Error('O Rider salvo para este projeto não passou pela validação estrutural.');
+          }
+          skipInitialPersistenceRef.current = false;
+          const savedState = saved as Partial<RiderState> & Pick<RiderState, 'showDetails' | 'equipments'>;
+          setHistory(createHistoryStore(normalizeImportedRiderState(savedState)));
+          setSaveStatus('saved');
+          return;
+        }
+        if (initialLoad.status === 'loaded') {
+          skipInitialPersistenceRef.current = false;
+          await store.saveProjectRider(projectId, initialLoad.state as unknown as Record<string, unknown>);
+          if (!cancelled) setSaveStatus('saved');
+          return;
+        }
+        if (initialLoad.status === 'empty') {
+          skipInitialPersistenceRef.current = false;
+          setHistory(createHistoryStore({ ...createEmptyRiderState(), activeTab: 'mapa' }));
+          setSaveStatus('saved');
+          return;
+        }
+        // Preserve unreadable legacy bytes; do not silently replace them.
+        skipInitialPersistenceRef.current = true;
+        setSaveStatus('error');
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setSaveStatus('error');
+          console.error('Não foi possível carregar o Rider vinculado ao projeto:', cause);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setProjectRiderReady(true);
+        void store.close();
+      });
+    return () => { cancelled = true; void store.close(); };
+  }, [projectId]);
+
   // Persist RiderState and expose the actual result to the save indicator.
   useEffect(() => {
-    // Do not overwrite unreadable/corrupt saved data on the initial render.
+    if (projectId) {
+      if (!projectRiderReady) return;
+      if (skipInitialPersistenceRef.current) {
+        skipInitialPersistenceRef.current = false;
+        return;
+      }
+      setSaveStatus('saving');
+      const store = new IndexedDbWorkspaceStore();
+      void store.saveProjectRider(projectId, state as unknown as Record<string, unknown>)
+        .then(() => {
+          // Keep the old project key as a recoverable migration copy for older builds.
+          saveRiderState(state, undefined, riderStorageKey);
+          setSaveStatus('saved');
+          window.top?.postMessage({ type: 'NAVARRO_RIDER_SAVED', projectId }, window.location.origin);
+        })
+        .catch((cause) => {
+          setSaveStatus('error');
+          console.error('Não foi possível salvar e sincronizar o Rider do projeto:', cause);
+        })
+        .finally(() => { void store.close(); });
+      return;
+    }
+
+    // A standalone Rider (not opened from a Library project) retains its own
+    // legacy workspace until it is explicitly attached to a Library project.
     if (skipInitialPersistenceRef.current) {
       skipInitialPersistenceRef.current = false;
       return;
     }
     setSaveStatus('saving');
     setSaveStatus(saveRiderState(state, undefined, riderStorageKey) ? 'saved' : 'error');
-  }, [state, riderStorageKey]);
+  }, [state, riderStorageKey, projectId, projectRiderReady]);
 
   // Auto-dismiss transient status toast
   useEffect(() => {
@@ -539,6 +617,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
         equipmentsCount={state.equipments.length}
         connectionsCount={state.connections.length}
         saveStatus={saveStatus}
+        projectLinked={Boolean(projectId)}
         warnings={warnings}
         canUndo={canUndo}
         canRedo={canRedo}
@@ -912,10 +991,18 @@ function NavarroGlobalRail({
   activeArea,
   onNavigate,
   language,
+  canGoBack,
+  canGoForward,
+  onBack,
+  onForward,
 }: {
   activeArea: NavarroArea;
   onNavigate: (area: NavarroArea) => void;
   language: 'pt' | 'en';
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onBack: () => void;
+  onForward: () => void;
 }) {
   const isHome = activeArea === 'home';
   const items = [
@@ -949,6 +1036,30 @@ function NavarroGlobalRail({
       >
         N
       </button>
+      <div className={isHome ? "flex shrink-0 flex-row gap-0.5 md:mb-5 md:flex-col" : "mr-3 flex shrink-0 items-center gap-0.5 border-r border-[var(--nv-border)] pr-3"}>
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!canGoBack}
+          data-testid="navarro-history-back"
+          title={language === 'en' ? 'Go back' : 'Voltar'}
+          aria-label={language === 'en' ? 'Go back' : 'Voltar'}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onForward}
+          disabled={!canGoForward}
+          data-testid="navarro-history-forward"
+          title={language === 'en' ? 'Go forward' : 'Avançar'}
+          aria-label={language === 'en' ? 'Go forward' : 'Avançar'}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       <nav
         aria-label={language === 'en' ? 'Global navigation' : 'Navegação global'}
         className={isHome
@@ -1235,6 +1346,50 @@ export default function App() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
     try { return localStorage.getItem(ACTIVE_PROJECT_STORAGE_KEY); } catch { return null; }
   });
+  type NavigationEntry = { area: NavarroArea; projectId: string | null };
+  const initialNavigationEntry: NavigationEntry = { area: 'home', projectId: activeProjectId };
+  const navigationEntriesRef = useRef<NavigationEntry[]>([initialNavigationEntry]);
+  const navigationIndexRef = useRef(0);
+  const [navigationIndex, setNavigationIndex] = useState(0);
+
+  const navigate = useCallback((area: NavarroArea, projectId: string | null = activeProjectId) => {
+    const current = navigationEntriesRef.current[navigationIndexRef.current];
+    if (current?.area === area && current.projectId === projectId) return;
+    const nextEntries = [
+      ...navigationEntriesRef.current.slice(0, navigationIndexRef.current + 1),
+      { area, projectId },
+    ];
+    const nextIndex = nextEntries.length - 1;
+    navigationEntriesRef.current = nextEntries;
+    navigationIndexRef.current = nextIndex;
+    setNavigationIndex(nextIndex);
+    window.history.pushState(
+      { ...(window.history.state ?? {}), navarroNavigation: { index: nextIndex, area, projectId } },
+      '',
+      window.location.href,
+    );
+    setActiveArea(area);
+    setActiveProjectId(projectId);
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    window.history.replaceState(
+      { ...(window.history.state ?? {}), navarroNavigation: { index: 0, area: activeArea, projectId: activeProjectId } },
+      '',
+      window.location.href,
+    );
+    const handlePopState = (event: PopStateEvent) => {
+      const entry = event.state?.navarroNavigation as (NavigationEntry & { index?: number }) | undefined;
+      if (!entry || !Number.isInteger(entry.index) || !['home', 'projects', 'rider', 'cifralab', 'settings'].includes(entry.area)) return;
+      const index = entry.index as number;
+      navigationIndexRef.current = index;
+      setNavigationIndex(index);
+      setActiveArea(entry.area);
+      setActiveProjectId(entry.projectId ?? null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -1270,21 +1425,20 @@ export default function App() {
         return;
       }
       if (data.type === 'NAVARRO_SELECT_PROJECT') {
-        setActiveProjectId(typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null);
+        navigate('projects', typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null);
         return;
       }
       if (data.type === 'NAVARRO_OPEN_RIDER' && typeof data.projectId === 'string' && data.projectId.trim()) {
-        setActiveProjectId(data.projectId);
-        setActiveArea('rider');
+        navigate('rider', data.projectId);
         return;
       }
       if (data.type === 'NAVARRO_OPEN_CIFRALAB') {
-        setActiveArea('cifralab');
+        navigate('cifralab');
       }
     };
     window.addEventListener('message', handleModuleMessage);
     return () => window.removeEventListener('message', handleModuleMessage);
-  }, [activeArea, activeProjectId]);
+  }, [activeArea, activeProjectId, navigate]);
 
   useEffect(() => {
     if (activeArea !== 'projects' && activeArea !== 'cifralab') return;
@@ -1307,9 +1461,11 @@ export default function App() {
     }
   }, [activeArea, activeProjectId]);
 
-  const navigate = (area: NavarroArea) => setActiveArea(area);
+  const canGoBack = navigationIndex > 0;
+  const canGoForward = navigationIndex < navigationEntriesRef.current.length - 1;
   const showGlobalRail = true;
-  const projectsUrl = `${import.meta.env.BASE_URL}cifralab/`;
+  // Mount the Library before the first postMessage so project context and refresh events cannot race its initialization.
+  const projectsUrl = `${import.meta.env.BASE_URL}cifralab/?navarroView=projects`;
 
   const syncEmbeddedNavigation = () => {
     const frameWindow = projectsFrameRef.current?.contentWindow;
@@ -1333,7 +1489,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--nv-bg)]">
-      {showGlobalRail && <NavarroGlobalRail activeArea={activeArea} onNavigate={navigate} language={interfaceLanguage} />}
+      {showGlobalRail && <NavarroGlobalRail activeArea={activeArea} onNavigate={navigate} language={interfaceLanguage} canGoBack={canGoBack} canGoForward={canGoForward} onBack={() => window.history.back()} onForward={() => window.history.forward()} />}
       {activeArea === 'home' ? (
         <NavarroHome onNavigate={navigate} language={interfaceLanguage} />
       ) : activeArea === 'settings' ? (
