@@ -770,6 +770,29 @@ export function IntegratedLibraryView({
     });
   };
 
+  const requestPermanentDeleteProject = (entry: TrashEntry) => {
+    const project = snapshot?.projects.find((item) => item.id === entry.entityId);
+    if (!project || entry.entityType !== 'project') return;
+    const childCollectionIds = new Set(entry.previousLinks
+      .filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection')
+      .map((link) => link.targetId));
+    const documentCount = new Set(entry.previousLinks
+      .filter((link) => link.subjectType === 'material' && (
+        (link.relation === 'belongs_to_project' && link.targetId === project.id) ||
+        (link.relation === 'in_collection' && childCollectionIds.has(link.targetId))
+      ))
+      .map((link) => link.subjectId)).size;
+    setConfirmation({
+      title: text('Excluir projeto definitivamente?', 'Delete project permanently?'),
+      description: text(
+        'Excluir "' + project.name + '" e suas ' + childCollectionIds.size + ' pasta(s) definitivamente? Os ' + documentCount + ' documento(s) serão preservados na Biblioteca, sem vínculo com o projeto. Esta ação não poderá ser desfeita.',
+        'Permanently delete "' + project.name + '" and its ' + childCollectionIds.size + ' folder(s)? The ' + documentCount + ' document(s) will remain in the Library, unlinked from the project. This cannot be undone.'
+      ),
+      confirmLabel: text('Excluir projeto', 'Delete project'),
+      onConfirm: () => { void permanentlyDeleteTrashEntry(entry); },
+    });
+  };
+
   const requestMoveSelectedToTrash = () => {
     if (selectedMaterialIds.length === 0) return;
     setConfirmation({
@@ -1051,7 +1074,7 @@ export function IntegratedLibraryView({
     if (!project) return null;
     const childIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
     const itemCount = new Set(entry.previousLinks.filter((link) => link.subjectType === 'material' && ((link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && childIds.has(link.targetId)))).map((link) => link.subjectId)).size;
-    return <article key={entry.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('PROJETO', 'PROJECT')}</p><h3 className="font-medium text-sm text-[var(--studio-text)] mt-1">{project.name}</h3><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(childIds.size, 'pasta', 'pastas', 'folder', 'folders')} · {countLabel(itemCount, 'documento', 'documentos', 'document', 'documents')} · {text('excluído em', 'deleted on')} {formatDate(entry.deletedAt, language)}</p></div><div className="flex gap-3"><button type="button" onClick={() => void restoreTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" />{text('Restaurar', 'Restore')}</button><button type="button" onClick={() => requestPermanentDeleteTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" />{text('Excluir definitivamente', 'Delete permanently')}</button></div></article>;
+    return <article key={entry.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('PROJETO', 'PROJECT')}</p><h3 className="font-medium text-sm text-[var(--studio-text)] mt-1">{project.name}</h3><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(childIds.size, 'pasta', 'pastas', 'folder', 'folders')} · {countLabel(itemCount, 'documento', 'documentos', 'document', 'documents')} · {text('excluído em', 'deleted on')} {formatDate(entry.deletedAt, language)}</p></div><div className="flex gap-3"><button type="button" onClick={() => void restoreTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" />{text('Restaurar', 'Restore')}</button><button type="button" onClick={() => requestPermanentDeleteProject(entry)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" />{text('Excluir definitivamente', 'Delete permanently')}</button></div></article>;
   };
 
   const projectRecords = (snapshot?.projects ?? []).filter((project) => !project.deletedAt);
@@ -1078,7 +1101,7 @@ export function IntegratedLibraryView({
         <div>
           <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">NAVARRO / WORKSPACE</p>
           <h2 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{text('Projetos', 'Projects')}</h2>
-          <p className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(projectRecords.length, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
+          <p key={`${projectRecords.length}-${activeMaterials.length}`} className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(projectRecords.length, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-[var(--studio-muted)]">{saving ? text('Salvando...', 'Saving...') : text('Salvo neste dispositivo', 'Saved on this device')}</span>
