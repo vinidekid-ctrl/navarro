@@ -11,6 +11,8 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(25000);
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   const frame = page.frameLocator('iframe[title="NAVARRO — Projetos e CifraLab"]');
@@ -37,18 +39,22 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   };
 
   try {
-    await page.goto(baseURL, { waitUntil: 'networkidle' });
+    process.stdout.write('Opening NAVARRO preview...\\n');
+    await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('navarro-global-navigation').waitFor();
     await openProjects();
+    process.stdout.write('Library opened. Creating first synthetic project...\\n');
 
     const suffix = Date.now().toString();
     const projectA = `QA Rider A ${suffix}`;
     const projectB = `QA Rider B ${suffix}`;
 
     await createProject(projectA);
+    process.stdout.write('First project created. Opening its Rider...\\n');
     await openRider();
     await page.locator('#artistName').fill('Synthetic Artist Alpha');
     await waitForSaved();
+    process.stdout.write('First Rider saved. Checking browser history...\\n');
 
     // Browser-like history must return to the same project context and forward again.
     await page.getByTestId('navarro-history-back').click();
@@ -61,10 +67,12 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
     await frame.locator('#navarro-project-name').waitFor({ timeout: 15000 });
     await createProject(projectB);
+    process.stdout.write('Second project created. Opening its independent Rider...\\n');
     await openRider();
     assert.equal(await page.locator('#artistName').inputValue(), '', 'A second project must start with an independent Rider state.');
     await page.locator('#artistName').fill('Synthetic Artist Beta');
     await waitForSaved();
+    process.stdout.write('Second Rider saved. Verifying project isolation and Library links...\\n');
 
     // Return to the Library, select project A, and verify its own saved state survived.
     await openProjects();
