@@ -225,6 +225,7 @@ export function MusicDocumentEditor({
     setError('');
     try {
       const id = materialIdRef.current ?? `song_${makeId()}`;
+      materialIdRef.current = id;
       const now = new Date().toISOString();
       const saved = await store.updateSnapshot((loaded) => {
         const current = loaded ?? emptySnapshot();
