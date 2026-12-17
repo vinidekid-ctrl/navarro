@@ -365,7 +365,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)] block truncate">
             {inspectorEyebrow}
           </span>
-          <h2 className="text-[15px] font-semibold tracking-[-0.025em] text-white truncate">
+          <h2 className="text-[15px] font-semibold tracking-[-0.025em] text-[var(--nv-text)] truncate">
             {selectedEquipment
               ? selectedEquipment.name
               : selectedConnection
