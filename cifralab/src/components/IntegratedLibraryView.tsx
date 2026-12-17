@@ -1495,7 +1495,7 @@ export function IntegratedLibraryView({
                   const folderCount = projectLinks.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection' && !snapshot?.collections.find((collection) => collection.id === link.targetId)?.deletedAt).length;
                   const riderCount = projectLinks.filter((link) => link.subjectType === 'material' && link.relation === 'belongs_to_project' && link.targetId === project.id && projectMaterials.some((material) => material.id === link.subjectId && material.kind === 'rider')).length;
                   const kindLabel = project.kind === 'band' ? text('Banda', 'Band') : project.kind === 'show' ? 'Show' : project.kind === 'recording' ? text('Gravação', 'Recording') : project.kind === 'practice' ? text('Ensaio', 'Rehearsal') : text('Projeto', 'Project');
-                  return <article key={project.id} className="studio-card flex items-start justify-between gap-2 p-4 hover:border-[var(--studio-accent-border)] transition-colors">
+                  return <article key={project.id} className="studio-card group flex items-start justify-between gap-2 p-4 hover:border-[var(--studio-accent-border)] transition-colors">
                     <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="min-w-0 flex-1 text-left">
                       <div className="mb-3 aspect-square overflow-hidden rounded-lg border border-[var(--studio-border)]"><ProjectThumbnail project={project} /></div>
                       <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pending', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
@@ -1578,7 +1578,7 @@ export function IntegratedLibraryView({
                 <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[var(--studio-text)]">{text('Projetos recentes', 'Recent projects')}</h3><button type="button" onClick={() => setSection('projects')} className="text-xs text-[var(--studio-accent-text)] hover:underline">{text('Ver todos', 'View all')}</button></div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {[...projectRecords].sort((a,b) => Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3).map((project) => (
-                    <article key={project.id} className="studio-card overflow-hidden">
+                    <article key={project.id} className="studio-card group overflow-hidden">
                       <div className="relative aspect-square">
                         <ProjectThumbnail project={project} />
                         <details className="absolute right-2 top-2 z-10">
