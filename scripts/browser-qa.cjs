@@ -28,7 +28,11 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await page.screenshot({ path: path.join(artifactsDir, 'navarro-after-projects-click.png'), fullPage: true });
     process.stdout.write(`After click iframe visible: ${await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').isVisible()} | shell text: ${(await page.locator('body').innerText()).slice(0, 1000)}\\n`);
     await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').waitFor({ state: 'visible', timeout: 15000 });
-    await frame.locator('body').waitFor({ state: 'attached', timeout: 15000 });
+    await page.waitForFunction(() => {
+      const iframe = document.querySelector('iframe[title="NAVARRO — Projetos e CifraLab"]');
+      return Boolean(iframe?.contentDocument && iframe.contentDocument.readyState === 'complete' && iframe.contentWindow?.location.pathname.includes('/cifralab/'));
+    }, null, { timeout: 20000 });
+    await frame.locator('#root').waitFor({ state: 'attached', timeout: 15000 });
     const projectForm = frame.locator('#navarro-project-name, #navarro-first-project-name').first();
     if (!(await projectForm.count())) {
       const projectsTab = frame.getByRole('button', { name: 'Projetos', exact: true });
