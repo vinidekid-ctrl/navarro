@@ -11,6 +11,10 @@ import {
   Search,
   Trash2,
   X,
+  MoreHorizontal,
+  Pencil,
+  FolderInput,
+  Check,
 } from 'lucide-react';
 import type {
   CollectionRecord,
@@ -205,6 +209,15 @@ export function IntegratedLibraryView({
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectKind, setNewProjectKind] = useState<ProjectKind>('show');
   const [projectFilter, setProjectFilter] = useState('all');
+  const [projectSearch, setProjectSearch] = useState('');
+  const [collectionSearch, setCollectionSearch] = useState('');
+  const [sortOrder, setSortOrder] = useState<'updated' | 'name-asc' | 'name-desc'>('updated');
+  const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
+  const [bulkCollectionTarget, setBulkCollectionTarget] = useState('');
+  const [bulkProjectTarget, setBulkProjectTarget] = useState('');
+  const [renameTarget, setRenameTarget] = useState<{ type: 'project' | 'collection'; id: string; name: string } | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const commitSnapshot = useCallback(async (
@@ -378,8 +391,12 @@ export function IntegratedLibraryView({
         return haystack.includes(query);
       });
     }
-    return [...result].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  }, [activeMaterials, collectionFilter, projectFilter, search, section, snapshot, trashEntries, typeFilter]);
+    return [...result].sort((a, b) => sortOrder === 'name-asc'
+      ? a.title.localeCompare(b.title, language === 'en' ? 'en' : 'pt-BR')
+      : sortOrder === 'name-desc'
+        ? b.title.localeCompare(a.title, language === 'en' ? 'en' : 'pt-BR')
+        : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }, [activeMaterials, collectionFilter, projectFilter, search, section, snapshot, trashEntries, typeFilter, sortOrder, language]);
 
   const collectionCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -389,9 +406,9 @@ export function IntegratedLibraryView({
     return counts;
   }, [snapshot]);
 
-  const selectedProject = snapshot?.projects.find((project) => project.id === selectedProjectId) ?? null;
+  const selectedProject = snapshot?.projects.find((project) => project.id === selectedProjectId && !project.deletedAt) ?? null;
   const selectedProjectCollections = snapshot && selectedProject
-    ? snapshot.collections.filter((collection) => snapshot.links.some((link) =>
+    ? snapshot.collections.filter((collection) => !collection.deletedAt && snapshot.links.some((link) =>
       link.subjectType === 'project' &&
       link.subjectId === selectedProject.id &&
       link.relation === 'contains' &&
@@ -407,7 +424,7 @@ export function IntegratedLibraryView({
       link.targetId === selectedProject.id,
     ))
     : [];
-  const selectedProjectCollection = selectedProjectCollections.find((collection) => collection.id === selectedProjectCollectionId) ?? null;
+  const selectedProjectCollection = selectedProjectCollections.find((collection) => collection.id === selectedProjectCollectionId && !collection.deletedAt) ?? null;
   const selectedCollectionMaterials = snapshot && selectedProjectCollection
     ? snapshot.materials.filter((material) => !material.deletedAt && material.kind !== 'chord' && material.kind !== 'tablature' && snapshot.links.some((link) =>
       link.subjectType === 'material' &&
@@ -843,7 +860,21 @@ export function IntegratedLibraryView({
     );
   };
 
-  const projectRecords = snapshot?.projects ?? [];
+  const projectRecords = (snapshot?.projects ?? []).filter((project) => !project.deletedAt);
+  const visibleProjectRecords = projectRecords
+    .filter((project) => `${project.name} ${project.description}`.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(projectSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
+    .sort((a, b) => sortOrder === 'name-asc'
+      ? a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR')
+      : sortOrder === 'name-desc'
+        ? b.name.localeCompare(a.name, language === 'en' ? 'en' : 'pt-BR')
+        : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const visibleCollections = (snapshot?.collections ?? [])
+    .filter((collection) => !collection.deletedAt && collection.name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(collectionSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
+    .sort((a, b) => sortOrder === 'name-asc'
+      ? a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR')
+      : sortOrder === 'name-desc'
+        ? b.name.localeCompare(a.name, language === 'en' ? 'en' : 'pt-BR')
+        : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const projectLinks = snapshot?.links ?? [];
   const projectMaterials = snapshot?.materials ?? [];
 
