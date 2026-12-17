@@ -150,6 +150,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await page.getByTestId('nav-card-dados').waitFor({ state: 'visible' });
         await page.locator('details').filter({ has: page.getByTestId('load-demo-button') }).locator('summary').click();
         await page.getByTestId('load-demo-button').click();
+        await page.getByTestId('nav-card-dados').click();
         await page.locator('#artistName').waitFor({ state: 'visible' });
         if ((await page.locator('#artistName').inputValue()) !== 'Marina Vale (Exemplo Editável)') throw new Error('The populated Rider demo was not applied.');
         await page.waitForTimeout(1000);
