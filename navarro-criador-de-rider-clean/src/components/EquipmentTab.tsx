@@ -728,7 +728,7 @@ export const EquipmentTab: React.FC<EquipmentTabProps> = ({ state, setState, lan
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-zinc-400 mb-2">
                     <div className="flex items-center gap-1.5 truncate">
-                      <span className={eq.owner === 'artista' ? 'text-[#E06B64] font-semibold' : 'text-sky-400 font-semibold'}>
+                      <span className={eq.owner === 'artista' ? 'text-[var(--nv-brand-text)] font-semibold' : 'text-sky-400 font-semibold'}>
                         {eq.owner === 'artista' ? label('Artista / Banda', 'Artist / Band') : label('Fornecido pela casa', 'Provided by venue')}
                       </span>
                       <span aria-hidden="true">·</span>
