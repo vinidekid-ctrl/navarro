@@ -38,6 +38,8 @@ function StudioApp() {
       if (event.data.area === 'cifralab') setActiveTab('song');
     };
     window.addEventListener('message', handleGlobalNavigation);
+    // Let the NAVARRO shell know the iframe is ready to receive navigation.
+    window.top?.postMessage({ type: 'NAVARRO_CIFRALAB_READY' }, window.location.origin);
     return () => window.removeEventListener('message', handleGlobalNavigation);
   }, []);
 

@@ -1250,6 +1250,21 @@ export default function App() {
       if (event.origin !== window.location.origin) return;
       const data = event.data;
       if (!data || typeof data !== 'object') return;
+      if (data.type === 'NAVARRO_CIFRALAB_READY') {
+        const frameWindow = projectsFrameRef.current?.contentWindow;
+        if (!frameWindow || event.source !== frameWindow) return;
+        frameWindow.postMessage(
+          { type: 'NAVARRO_NAVIGATE', area: activeArea },
+          window.location.origin,
+        );
+        if (activeArea === 'projects') {
+          frameWindow.postMessage(
+            { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
+            window.location.origin,
+          );
+        }
+        return;
+      }
       if (data.type === 'NAVARRO_SELECT_PROJECT') {
         setActiveProjectId(typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null);
         return;
@@ -1265,7 +1280,7 @@ export default function App() {
     };
     window.addEventListener('message', handleModuleMessage);
     return () => window.removeEventListener('message', handleModuleMessage);
-  }, []);
+  }, [activeArea, activeProjectId]);
 
   useEffect(() => {
     if (activeArea !== 'projects' && activeArea !== 'cifralab') return;
