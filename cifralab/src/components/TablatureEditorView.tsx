@@ -25,6 +25,7 @@ import {
   createEmptyTabSteps,
   exportTabToAscii,
   getGridStepTicks,
+  getDurationDenominator,
   getMeasureTicks,
   migrateLegacyTabSteps,
   normalizeTabCell,
@@ -660,10 +661,7 @@ export function TablatureEditorView({
                             setFocusedCell({ stepIdx, rowIdx });
                             if (step.cells[rowIdx]) {
                               const durationTicks = step.durationTicks?.[rowIdx] ?? gridStepTicks;
-                              const durationDenominator = 64 / durationTicks;
-                              if ([1, 2, 4, 8, 16, 32, 64].includes(durationDenominator)) {
-                                setSelectedDuration(durationDenominator);
-                              }
+                              setSelectedDuration(getDurationDenominator(durationTicks, subdivision));
                             }
                           }}
                           onChange={(e) => handleCellChange(stepIdx, rowIdx, e.target.value)}
