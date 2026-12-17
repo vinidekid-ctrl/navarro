@@ -216,6 +216,7 @@ export function IntegratedLibraryView({
   const [renameTarget, setRenameTarget] = useState<{ type: 'project' | 'collection'; id: string; name: string } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => void } | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const commitSnapshot = useCallback(async (
@@ -636,31 +637,6 @@ export function IntegratedLibraryView({
     });
   };
 
-  const restoreFromTrash = async (material: MaterialRecord) => {
-    if (!snapshot) return;
-    await commitSnapshot((current) => {
-      if (!current) return snapshot;
-      const entry = current.trash.find((item) => item.entityType === 'material' && item.entityId === material.id);
-      if (!entry) return current;
-      return {
-        ...current,
-        materials: current.materials.map((item) => item.id === material.id ? { ...item, deletedAt: undefined } : item),
-        links: [...current.links, ...entry.previousLinks],
-        trash: current.trash.filter((item) => item.id !== entry.id),
-      };
-    });
-  };
-
-  const permanentlyDelete = async (material: MaterialRecord) => {
-    if (!snapshot || !globalThis.confirm(text(`Excluir definitivamente "${material.title}"? Esta ação não poderá ser desfeita.`, `Permanently delete "${material.title}"? This can't be undone.`))) return;
-    await commitSnapshot((current) => current ? ({
-      ...current,
-      materials: current.materials.filter((item) => item.id !== material.id),
-      links: current.links.filter((link) => link.subjectId !== material.id && link.targetId !== material.id),
-      trash: current.trash.filter((entry) => !(entry.entityType === 'material' && entry.entityId === material.id)).map((entry) => ({ ...entry, previousLinks: entry.previousLinks.filter((link) => link.subjectId !== material.id && link.targetId !== material.id) })),
-    }) : snapshot);
-  };
-
   const saveRename = async () => {
     if (!renameTarget || !snapshot) return;
     const name = renameTarget.name.trim();
@@ -696,7 +672,6 @@ export function IntegratedLibraryView({
     const collectionIdSet = new Set(collectionIds);
     const materialIds = new Set(snapshot.links.filter((link) => (link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && collectionIdSet.has(link.targetId))).map((link) => link.subjectId));
     const message = text('Mover "' + project.name + '" para a Lixeira? ' + collectionIds.length + ' pasta(s) também serão movidas. Os ' + materialIds.size + ' documento(s) continuarão na Biblioteca, mas serão desvinculados deste projeto. Você poderá restaurar o projeto depois.', 'Move "' + project.name + '" to Trash? Its ' + collectionIds.length + ' folder(s) will move with it. The ' + materialIds.size + ' document(s) will remain in the Library but will be unlinked from this project. You can restore the project later.');
-    if (!globalThis.confirm(message)) return;
     const now = new Date().toISOString();
     try {
       await commitSnapshot((current) => {
@@ -714,7 +689,6 @@ export function IntegratedLibraryView({
   const moveCollectionToTrash = async (collection: CollectionRecord) => {
     if (!snapshot) return;
     const itemCount = snapshot.links.filter((link) => link.subjectType === 'material' && link.relation === 'in_collection' && link.targetId === collection.id).length;
-    if (!globalThis.confirm(text('Mover a pasta "' + collection.name + '" para a Lixeira? ' + itemCount + ' documento(s) continuarão na Biblioteca, mas deixarão de pertencer a esta pasta. A pasta poderá ser restaurada.', 'Move folder "' + collection.name + '" to Trash? Its ' + itemCount + ' document(s) will remain in the Library but will be unfiled. The folder can be restored.'))) return;
     const now = new Date().toISOString();
     try {
       await commitSnapshot((current) => {
@@ -747,7 +721,6 @@ export function IntegratedLibraryView({
     if (!snapshot) return;
     const record = entry.entityType === 'material' ? snapshot.materials.find((item) => item.id === entry.entityId) : entry.entityType === 'collection' ? snapshot.collections.find((item) => item.id === entry.entityId) : snapshot.projects.find((item) => item.id === entry.entityId);
     const name = entry.entityType === 'material' ? (record as MaterialRecord | undefined)?.title : (record as CollectionRecord | ProjectRecord | undefined)?.name;
-    if (!globalThis.confirm(text('Excluir definitivamente "' + (name ?? 'item') + '"? Esta ação não poderá ser desfeita.', 'Permanently delete "' + (name ?? 'item') + '"? This cannot be undone.'))) return;
     try {
       await commitSnapshot((current) => {
         if (!current) return snapshot;
@@ -764,6 +737,49 @@ export function IntegratedLibraryView({
       if (entry.entityType === 'project') { try { globalThis.localStorage.removeItem(getProjectRiderStorageKey(entry.entityId)); } catch { /* local storage may be unavailable. */ } }
       setNotice(text('Item excluído definitivamente.', 'Item permanently deleted.'));
     } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const requestMoveProjectToTrash = (project: ProjectRecord) => {
+    const collectionIds = snapshot?.links.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId) ?? [];
+    const collectionIdSet = new Set(collectionIds);
+    const materialIds = new Set((snapshot?.links ?? []).filter((link) => (link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && collectionIdSet.has(link.targetId))).map((link) => link.subjectId));
+    setConfirmation({
+      title: text('Mover projeto para a Lixeira?', 'Move project to Trash?'),
+      description: text('Mover "' + project.name + '" e ' + collectionIds.length + ' pasta(s) para a Lixeira? Os ' + materialIds.size + ' documento(s) serão preservados na Biblioteca e desvinculados. Você poderá restaurar o projeto depois.', 'Move "' + project.name + '" and its ' + collectionIds.length + ' folder(s) to Trash? The ' + materialIds.size + ' document(s) will remain in the Library, unlinked. You can restore the project later.'),
+      confirmLabel: text('Mover para a Lixeira', 'Move to Trash'),
+      onConfirm: () => { void moveProjectToTrash(project); },
+    });
+  };
+
+  const requestMoveCollectionToTrash = (collection: CollectionRecord) => {
+    const itemCount = snapshot?.links.filter((link) => link.subjectType === 'material' && link.relation === 'in_collection' && link.targetId === collection.id).length ?? 0;
+    setConfirmation({
+      title: text('Mover pasta para a Lixeira?', 'Move folder to Trash?'),
+      description: text('Mover "' + collection.name + '" para a Lixeira? Os ' + itemCount + ' documento(s) continuarão na Biblioteca, mas deixarão de pertencer a esta pasta. A pasta poderá ser restaurada.', 'Move "' + collection.name + '" to Trash? Its ' + itemCount + ' document(s) will remain in the Library but will be unfiled. The folder can be restored.'),
+      confirmLabel: text('Mover para a Lixeira', 'Move to Trash'),
+      onConfirm: () => { void moveCollectionToTrash(collection); },
+    });
+  };
+
+  const requestPermanentDeleteTrashEntry = (entry: TrashEntry) => {
+    const record = entry.entityType === 'material' ? snapshot?.materials.find((item) => item.id === entry.entityId) : entry.entityType === 'collection' ? snapshot?.collections.find((item) => item.id === entry.entityId) : snapshot?.projects.find((item) => item.id === entry.entityId);
+    const name = entry.entityType === 'material' ? (record as MaterialRecord | undefined)?.title : (record as CollectionRecord | ProjectRecord | undefined)?.name;
+    setConfirmation({
+      title: text('Excluir definitivamente?', 'Delete permanently?'),
+      description: text('Excluir "' + (name ?? 'item') + '" definitivamente? Esta ação não poderá ser desfeita.', 'Permanently delete "' + (name ?? 'item') + '"? This cannot be undone.'),
+      confirmLabel: text('Excluir definitivamente', 'Delete permanently'),
+      onConfirm: () => { void permanentlyDeleteTrashEntry(entry); },
+    });
+  };
+
+  const requestMoveSelectedToTrash = () => {
+    if (selectedMaterialIds.length === 0) return;
+    setConfirmation({
+      title: text('Mover documentos para a Lixeira?', 'Move documents to Trash?'),
+      description: text('Mover ' + selectedMaterialIds.length + ' documento(s) para a Lixeira? Você poderá restaurá-los depois.', 'Move ' + selectedMaterialIds.length + ' document(s) to Trash? You can restore them later.'),
+      confirmLabel: text('Mover para a Lixeira', 'Move to Trash'),
+      onConfirm: () => { void moveSelectedToTrash(); },
+    });
   };
 
   const moveSelectedToCollection = async () => {
@@ -801,7 +817,6 @@ export function IntegratedLibraryView({
 
   const moveSelectedToTrash = async () => {
     if (!snapshot || selectedMaterialIds.length === 0) return;
-    if (!globalThis.confirm(text('Mover ' + selectedMaterialIds.length + ' documento(s) para a Lixeira? Você poderá restaurá-los depois.', 'Move ' + selectedMaterialIds.length + ' document(s) to Trash? You can restore them later.'))) return;
     const now = new Date().toISOString(); const ids = new Set(selectedMaterialIds);
     try {
       await commitSnapshot((current) => {
@@ -983,8 +998,8 @@ export function IntegratedLibraryView({
         <div className="flex items-center justify-between gap-2 mt-4">
           {inTrash ? (
             <div className="flex gap-2">
-              <button type="button" onClick={() => void restoreFromTrash(material)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" /> {text('Restaurar', 'Restore')}</button>
-              <button type="button" onClick={() => void permanentlyDelete(material)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" /> {text('Excluir definitivamente', 'Delete permanently')}</button>
+              <button type="button" onClick={() => { const entry = snapshot?.trash.find((item) => item.entityType === 'material' && item.entityId === material.id); if (entry) void restoreTrashEntry(entry); }} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" /> {text('Restaurar', 'Restore')}</button>
+              <button type="button" onClick={() => { const entry = snapshot?.trash.find((item) => item.entityType === 'material' && item.entityId === material.id); if (entry) requestPermanentDeleteTrashEntry(entry); }} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" /> {text('Excluir definitivamente', 'Delete permanently')}</button>
             </div>
           ) : (
             <>
@@ -1097,7 +1112,7 @@ export function IntegratedLibraryView({
                 <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">PROJETO / {selectedProject.kind === 'show' ? 'SHOW' : selectedProject.kind === 'band' ? text('BANDA', 'BAND') : selectedProject.kind === 'recording' ? text('GRAVAÇÃO', 'RECORDING') : selectedProject.kind === 'practice' ? text('ENSAIO', 'REHEARSAL') : text('TRABALHO', 'WORK')}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <h3 className="text-2xl font-semibold text-[var(--studio-text)]">{selectedProject.name}</h3>
-                  <details className="relative"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: selectedProject.id, name: selectedProject.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => void moveProjectToTrash(selectedProject)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                  <details className="relative"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: selectedProject.id, name: selectedProject.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(selectedProject)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                 </div>
                 <p className="text-sm text-[var(--studio-muted)] mt-1">{text('As músicas ficam organizadas em pastas. O Rider Técnico pertence ao projeto inteiro.', 'Songs are organized in collections. The technical rider belongs to the entire project.')}</p>
               </div>
@@ -1117,7 +1132,7 @@ export function IntegratedLibraryView({
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 mt-1"><h4 className="text-xl font-semibold text-[var(--studio-text)]">{selectedProjectCollection.name}</h4><details className="relative"><summary className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: selectedProjectCollection.id, name: selectedProjectCollection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(selectedProjectCollection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></div>
+                    <div className="flex items-center gap-2 mt-1"><h4 className="text-xl font-semibold text-[var(--studio-text)]">{selectedProjectCollection.name}</h4><details className="relative"><summary className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: selectedProjectCollection.id, name: selectedProjectCollection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => requestMoveCollectionToTrash(selectedProjectCollection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></div>
                     <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Documentos CifraLab desta música', 'CifraLab documents for this song')}</p>
                   </div>
                   <button type="button" onClick={() => onCreateSong(selectedProjectCollection.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-3 py-2 text-sm font-medium">
@@ -1176,7 +1191,7 @@ export function IntegratedLibraryView({
                               <div className="flex items-center justify-between gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"><FolderPlus className="w-4 h-4" /></span><span className="text-[10px] text-[var(--studio-muted)]">{countLabel(count, 'documento', 'documentos', 'document', 'documents')}</span></div>
                               <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-3 truncate">{collection.name}</h5><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizada em ', 'Updated ')}{formatDate(collection.updatedAt, language)}</p>
                             </button>
-                            <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                            <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => requestMoveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                           </div>
                         </article>
                       );
@@ -1250,7 +1265,7 @@ export function IntegratedLibraryView({
                     <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="min-w-0 flex-1 text-left">
                       <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
                     </button>
-                    <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => void moveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                    <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                   </article>;
                 })}
               </div>}
@@ -1266,7 +1281,7 @@ export function IntegratedLibraryView({
           </form>
           <div className="flex flex-wrap gap-2"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={collectionSearch} onChange={(event) => setCollectionSearch(event.target.value)} placeholder={text('Buscar pastas...', 'Search folders...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select></div>
           {visibleCollections.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhuma pasta encontrada.', 'No folders found.')}</div> : <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {visibleCollections.map((collection) => <article key={collection.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]"><button type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="min-w-0 flex-1 text-left"><p className="truncate font-medium text-sm text-[var(--studio-text)]">{collection.name}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')} · {formatDate(collection.updatedAt, language)}</p></button><details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></article>)}
+            {visibleCollections.map((collection) => <article key={collection.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]"><button type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="min-w-0 flex-1 text-left"><p className="truncate font-medium text-sm text-[var(--studio-text)]">{collection.name}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')} · {formatDate(collection.updatedAt, language)}</p></button><details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => requestMoveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></article>)}
           </div>}
         </section>
       ) : (
@@ -1308,7 +1323,7 @@ export function IntegratedLibraryView({
               <button type="button" disabled={!bulkCollectionTarget} onClick={() => void moveSelectedToCollection()} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-xs disabled:opacity-40">{text('Mover', 'Move')}</button>
               <select value={bulkProjectTarget} onChange={(event) => setBulkProjectTarget(event.target.value)} className="max-w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-2 py-2 text-xs"><option value="">{text('Mover para projeto…', 'Move to project…')}</option>{projectRecords.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>
               <button type="button" disabled={!bulkProjectTarget} onClick={() => void moveSelectedToProject()} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-xs disabled:opacity-40">{text('Mover', 'Move')}</button>
-              <button type="button" onClick={() => void moveSelectedToTrash()} className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-500"><Trash2 className="h-3.5 w-3.5" />{text('Excluir', 'Delete')}</button>
+              <button type="button" onClick={() => requestMoveSelectedToTrash()} className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-500"><Trash2 className="h-3.5 w-3.5" />{text('Excluir', 'Delete')}</button>
               <button type="button" onClick={() => setSelectedMaterialIds([])} className="rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]" aria-label={text('Limpar seleção', 'Clear selection')}><X className="h-4 w-4" /></button>
             </div>
           )}
@@ -1339,6 +1354,7 @@ export function IntegratedLibraryView({
         </>
       )}
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
+      {confirmation && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmation(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="navarro-confirm-title" aria-describedby="navarro-confirm-description" className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-confirm-title" className="text-lg font-semibold text-[var(--studio-text)]">{confirmation.title}</h3><p id="navarro-confirm-description" className="mt-2 text-sm leading-6 text-[var(--studio-muted)]">{confirmation.description}</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirmation(null)} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="button" onClick={() => { const action = confirmation.onConfirm; setConfirmation(null); action(); }} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{confirmation.confirmLabel}</button></div></section></div>}
       {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onKeyDown={(event) => { if (event.key === 'Escape') { setRenameTarget(null); setRenameError(null); } }} onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : text('Renomear pasta', 'Rename folder')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
     </div>
