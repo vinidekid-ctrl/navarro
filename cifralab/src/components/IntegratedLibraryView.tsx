@@ -99,12 +99,28 @@ function getExternalMusicUrl(material: MaterialRecord): string | null {
 
 // Stable project-ID seeding keeps default covers distinct across the first 20 active projects.
 const PROJECT_COVER_COUNT = 20;
+// Twenty deliberately distinct dominant colors; the four geometric compositions remain unchanged.
 const PROJECT_COVER_PALETTES = [
-  { background: '#E8E4DA', ink: '#202326', accent: '#C94B45' },
-  { background: '#DCE3D9', ink: '#202824', accent: '#C94B45' },
-  { background: '#E7D8D0', ink: '#292321', accent: '#B9433D' },
-  { background: '#252A2D', ink: '#E8E4DA', accent: '#D45A50' },
-  { background: '#E7E0C9', ink: '#292922', accent: '#C94B45' },
+  { background: '#2457D6', ink: '#F7F2E8', accent: '#F06A5F' }, // cobalt
+  { background: '#168C91', ink: '#F7F2E8', accent: '#E8C45A' }, // turquoise
+  { background: '#315D43', ink: '#F6F1E7', accent: '#E16A5D' }, // forest
+  { background: '#D96B2B', ink: '#211F1D', accent: '#F4D6A0' }, // orange
+  { background: '#D3A62E', ink: '#28251D', accent: '#B9433D' }, // mustard
+  { background: '#BD3D68', ink: '#FFF3E8', accent: '#F2C45B' }, // raspberry
+  { background: '#65458D', ink: '#FFF3E8', accent: '#E5A0B2' }, // purple
+  { background: '#536B83', ink: '#FFF4E8', accent: '#E86A5D' }, // slate blue
+  { background: '#13805C', ink: '#FFF4E8', accent: '#F2C45B' }, // emerald
+  { background: '#B94E3C', ink: '#FFF2E5', accent: '#E8C6A0' }, // terracotta
+  { background: '#176477', ink: '#FFF4E8', accent: '#E5A85A' }, // petrol
+  { background: '#702E49', ink: '#FFF3E8', accent: '#E28B73' }, // wine
+  { background: '#A8B83D', ink: '#24271D', accent: '#C84635' }, // lime
+  { background: '#66A8C6', ink: '#17262D', accent: '#C84635' }, // sky
+  { background: '#33383D', ink: '#F4F0E7', accent: '#D85A50' }, // charcoal
+  { background: '#A28BC0', ink: '#28212F', accent: '#B9413C' }, // lavender
+  { background: '#747A32', ink: '#FFF4E8', accent: '#E7B85B' }, // olive
+  { background: '#E47D70', ink: '#2A211F', accent: '#8F2F42' }, // coral
+  { background: '#3E4B91', ink: '#FFF4E8', accent: '#E7B85B' }, // indigo
+  { background: '#347F79', ink: '#FFF4E8', accent: '#F2B35E' }, // deep teal
 ] as const;
 
 const stableCoverIndex = (value: string): number => {
@@ -146,13 +162,13 @@ function ProjectThumbnail({
 }) {
   const cover = showCustomCover && typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
   const coverVariant = variant ?? getProjectCoverVariant(project);
-  const palette = PROJECT_COVER_PALETTES[Math.floor(coverVariant / 4) % PROJECT_COVER_PALETTES.length];
+  const palette = PROJECT_COVER_PALETTES[coverVariant % PROJECT_COVER_PALETTES.length];
   const pattern = coverVariant % 4;
   const kindLabel = project.kind === 'recording' ? 'GRAVAÇÃO' : project.kind === 'band' ? 'BANDA' : project.kind === 'practice' ? 'ENSAIO' : project.kind === 'show' ? 'PRODUÇÃO AO VIVO' : 'PROJETO';
   const mark = project.kind === 'show' ? 'S' : project.kind === 'band' ? 'B' : project.kind === 'recording' ? 'R' : project.kind === 'practice' ? 'E' : 'P';
   const offset = (coverVariant * 17) % 46;
   return (
-    <div data-testid="project-thumbnail" data-cover-variant={coverVariant} className={'relative isolate h-full w-full overflow-hidden ' + className} style={{ backgroundColor: palette.background, color: palette.ink }}>
+    <div data-testid="project-thumbnail" data-cover-variant={coverVariant} data-cover-color={palette.background} className={'relative isolate h-full w-full overflow-hidden ' + className} style={{ backgroundColor: palette.background, color: palette.ink }}>
       {cover ? (
         <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
