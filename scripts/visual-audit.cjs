@@ -69,7 +69,10 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         if (await inspectorToggle.isVisible().catch(() => false)) {
           await inspectorToggle.click();
           await frame.locator('#document-key').waitFor({ state: 'visible' });
+          await frame.getByRole('dialog', { name: 'Inspetor' }).waitFor({ state: 'visible' });
           await capture('cifralab-inspector', frame.locator('body'));
+          await page.keyboard.press('Escape');
+          await frame.getByRole('dialog', { name: 'Inspetor' }).waitFor({ state: 'hidden' });
         }
       } catch (error) {
         results.push({ viewport: viewport.name, width: viewport.width, error: error.message });
