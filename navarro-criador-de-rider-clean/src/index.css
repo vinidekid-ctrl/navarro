@@ -505,3 +505,38 @@
   border-color: #A7F3D0 !important;
   color: #047857 !important;
 }
+
+
+/* Final contrast pass for populated Rider states (root and app-shell themes). */
+.nv-app-shell [class*="border-[var(--nv-brand)]"] > span.tabular-nums.text-\[9px\] {
+  color: #FFFFFF !important;
+}
+
+:root[data-theme="dark"] .nv-app-shell [class*="text-[var(--nv-brand-text)]"],
+.nv-app-shell[data-theme="dark"] [class*="text-[var(--nv-brand-text)]"] {
+  color: #E06B64 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="text-[var(--nv-brand-text)]"],
+.nv-app-shell[data-theme="light"] [class*="text-[var(--nv-brand-text)]"] {
+  color: #A93632 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell .text-amber-300,
+.nv-app-shell[data-theme="light"] .text-amber-300 {
+  color: #8A5700 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-rose-950"],
+.nv-app-shell[data-theme="light"] [class*="bg-rose-950"] {
+  background-color: #FFF1F2 !important;
+  border-color: #FECDD3 !important;
+  color: #9F1239 !important;
+}
+
+:root[data-theme="light"] .nv-app-shell [class*="bg-emerald-950"],
+.nv-app-shell[data-theme="light"] [class*="bg-emerald-950"] {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
