@@ -2,12 +2,13 @@ name: NAVARRO — Browser QA (Playwright)
 
 on:
   push:
-    branches: [feat/project-rider-storage-navigation-clean-20261217]
+    branches: [feat/project-rider-storage-navigation-clean-20261217, design/navarro-visual-audit-dec17]
     paths:
       - "navarro-criador-de-rider-clean/**"
       - "cifralab/**"
       - "shared/**"
       - "scripts/browser-qa.cjs"
+      - "scripts/visual-audit.cjs"
       - ".github/workflows/browser-qa.yml"
   pull_request:
     branches: [main]
@@ -89,4 +90,19 @@ jobs:
         with:
           name: navarro-playwright-browser-qa
           path: navarro-criador-de-rider-clean/artifacts/
+          if-no-files-found: ignore
+
+      - name: Capture responsive visual audit
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/navarro-playwright/node_modules/playwright
+          BASE_URL: http://127.0.0.1:4173/
+          VISUAL_ARTIFACTS_DIR: visual-audit
+        run: node ../scripts/visual-audit.cjs
+
+      - name: Upload responsive visual audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: navarro-responsive-visual-audit
+          path: navarro-criador-de-rider-clean/visual-audit/
           if-no-files-found: ignore
