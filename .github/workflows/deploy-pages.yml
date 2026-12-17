@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: "Branch to publish to the beta Pages site"
+        description: "Branch to publish as the isolated preview under /preview/"
         required: true
         default: "design/navarro-visual-audit-dec17"
         type: string
@@ -32,10 +32,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout selected NAVARRO source
+      - name: Checkout beta source (main)
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || (contains(github.event.head_commit.message, '[deploy-visual-audit]') && 'design/navarro-visual-audit-dec17' || 'main') }}
+          ref: main
+
+      - name: Checkout isolated preview source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || 'design/navarro-visual-audit-dec17' }}
+          path: preview-source
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -45,21 +51,38 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Install NAVARRO dependencies
+      - name: Install beta dependencies
         working-directory: navarro-criador-de-rider-clean
         run: bun install --frozen-lockfile
 
-      - name: Build NAVARRO and CifraLab
+      - name: Build beta (main)
         working-directory: navarro-criador-de-rider-clean
         env:
           GITHUB_PAGES: "true"
         run: bun run build
 
+      - name: Install preview dependencies
+        working-directory: preview-source/navarro-criador-de-rider-clean
+        run: bun install --frozen-lockfile
+
+      - name: Build isolated preview
+        working-directory: preview-source/navarro-criador-de-rider-clean
+        env:
+          GITHUB_PAGES: "true"
+          GITHUB_PAGES_BASE: "/navarro/preview/"
+        run: bun run build
+
+      - name: Assemble beta and preview
+        run: |
+          mkdir -p _site/preview
+          cp -R navarro-criador-de-rider-clean/dist/. _site/
+          cp -R preview-source/navarro-criador-de-rider-clean/dist/. _site/preview/
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          path: navarro-criador-de-rider-clean/dist
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
