@@ -310,7 +310,7 @@
   white-space: pre;
   tab-size: 4;
 }
-.music-page-lyrics textarea::placeholder { color: #a4a4a4; }
+.music-page-lyrics textarea::placeholder { color: #666D74; }
 .music-page-lyrics textarea::selection { background: rgba(201, 75, 69, .2); }
 .music-chord-overlay {
   position: absolute;
