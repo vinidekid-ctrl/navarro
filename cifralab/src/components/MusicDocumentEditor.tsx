@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Eye, ExternalLink, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, Eye, ExternalLink, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { MaterialRecord, WorkspaceSnapshot } from '../../../shared/domain';
 import { migrateCifraLabWorkspace } from '../../../shared/domain';
@@ -32,6 +32,7 @@ interface MusicDocumentEditorProps {
   material: MaterialRecord | null;
   onSaved: (material: MaterialRecord) => void;
   onNewSong: () => void;
+  onBackToLibrary: () => void;
   tablatures: SavedTablature[];
   onSaveTablature: (input: {
     id?: string; folderId: string; title: string; instrument: TabInstrumentType; tuning: string;
@@ -107,7 +108,7 @@ function sanitizeFileName(value: string): string {
 }
 
 export function MusicDocumentEditor({
-  language, material, onSaved, onNewSong, tablatures,
+  language, material, onSaved, onNewSong, onBackToLibrary, tablatures,
   activeToolPanel, activeToolPanelMode, onSelectTool, identifiedChordRequest, onChordRequestHandled,
 }: MusicDocumentEditorProps) {
   const isEn = language === 'en';
@@ -209,7 +210,7 @@ export function MusicDocumentEditor({
 
   const saveDocument = useCallback(async () => {
     const store = storeRef.current;
-    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim())) return;
+    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim())) return true;
     if (externalMusicUrl.trim()) {
       try {
         const parsedUrl = new URL(externalMusicUrl.trim());
@@ -217,7 +218,7 @@ export function MusicDocumentEditor({
       } catch {
         setStatus('error');
         setError(isEn ? 'Enter a valid music link starting with https:// or http://.' : 'Informe um link válido começando com https:// ou http://.');
-        return;
+        return false;
       }
     }
     setStatus('saving');
@@ -256,11 +257,13 @@ export function MusicDocumentEditor({
       onSavedRef.current(savedRecord);
       setDirty(false);
       setStatus('saved');
+      return true;
     } catch (cause) {
       setStatus('error');
       const message = cause instanceof Error ? cause.message.trim() : '';
       const containsPortuguese = /[áàâãéêíóôõúüç]|\b(não|nao|possível|possivel|salvar|salvo|documento|música|musica|acorde|tablatura|projeto|pasta|armazenamento|falha)\b/i.test(message);
       setError(isEn && containsPortuguese ? 'Could not save this document.' : message || (isEn ? 'Could not save this document.' : 'Não foi possível salvar este documento.'));
+      return false;
     }
   }, [ready, lyrics, title, artist, externalMusicUrl, chords, blocks, key, timeSignature, fontSize, isEn]);
 
@@ -697,6 +700,7 @@ export function MusicDocumentEditor({
             <div className="text-xs text-[var(--studio-muted)] mt-1" aria-live="polite">{statusLabel}</div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <button type="button" onClick={() => { void (async () => { if (dirty && !(await saveDocument())) return; onBackToLibrary(); })(); }} className="music-toolbar-button"><ChevronLeft size={15} />{isEn ? 'Library' : 'Biblioteca'}</button>
             <button type="button" onClick={() => setViewMode((mode) => mode === 'edit' ? 'preview' : 'edit')} className="music-toolbar-button" aria-pressed={viewMode === 'preview'}><Eye size={15} />{viewMode === 'edit' ? (isEn ? 'Preview' : 'Prévia') : (isEn ? 'Edit' : 'Edição')}</button>
             <button type="button" onClick={() => setIsInspectorOpen((open) => !open)} className="music-toolbar-button music-inspector-toggle" ref={inspectorToggleRef} aria-expanded={isInspectorOpen} aria-controls="music-document-inspector"><SlidersHorizontal size={15} />{isEn ? 'Inspector' : 'Ajustes'}</button>
             {viewMode === 'edit' && <div className="music-font-controls" aria-label={isEn ? 'Document font size' : 'Tamanho da fonte'}><button type="button" onClick={() => { setFontSize((size) => Math.max(9, size - 1)); markDirty(); }} aria-label={isEn ? 'Decrease font size' : 'Diminuir fonte'}><Minus size={14} /></button><span>{fontSize}</span><button type="button" onClick={() => { setFontSize((size) => Math.min(24, size + 1)); markDirty(); }} aria-label={isEn ? 'Increase font size' : 'Aumentar fonte'}><Plus size={14} /></button></div>}
