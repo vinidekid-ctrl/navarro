@@ -1253,6 +1253,16 @@ export function IntegratedLibraryView({
               {selectedProjectCollection ? <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-[var(--studio-accent-text)] hover:underline">{selectedProject.name}</button> : <span className="text-[var(--studio-text)]">{selectedProject.name}</span>}
               {selectedProjectCollection && <><span aria-hidden="true">/</span><span className="text-[var(--studio-text)]">{selectedProjectCollection.name}</span></>}
             </nav>
+            <div className="relative aspect-[16/7] max-w-2xl overflow-hidden rounded-xl border border-[var(--studio-border)]">
+              <ProjectThumbnail project={selectedProject} />
+              <details className="absolute right-3 top-3 z-10">
+                <summary aria-label={text('Personalizar miniatura do projeto', 'Customize project thumbnail')} className="list-none cursor-pointer rounded-lg border border-white/15 bg-black/55 p-2 text-white backdrop-blur"><span className="sr-only">{text('Personalizar miniatura do projeto', 'Customize project thumbnail')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary>
+                <div className="absolute right-0 mt-1 w-52 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl">
+                  <button type="button" onClick={() => { setThumbnailTarget(selectedProject.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>
+                  {typeof selectedProject.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(selectedProject.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}
+                </div>
+              </details>
+            </div>
             <header className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">PROJETO / {selectedProject.kind === 'show' ? 'SHOW' : selectedProject.kind === 'band' ? text('BANDA', 'BAND') : selectedProject.kind === 'recording' ? text('GRAVAÇÃO', 'RECORDING') : selectedProject.kind === 'practice' ? text('ENSAIO', 'REHEARSAL') : text('TRABALHO', 'WORK')}</p>
