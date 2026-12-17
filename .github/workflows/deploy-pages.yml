@@ -10,6 +10,13 @@ on:
       - "cifralab/**"
       - "shared/**"
       - ".github/workflows/deploy-pages.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "navarro-criador-de-rider-clean/**"
+      - "cifralab/**"
+      - "shared/**"
+      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
