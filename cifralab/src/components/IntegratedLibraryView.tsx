@@ -11,6 +11,8 @@ import {
   Search,
   Trash2,
   X,
+  MoreHorizontal,
+  Pencil,
 } from 'lucide-react';
 import type {
   CollectionRecord,
@@ -205,6 +207,15 @@ export function IntegratedLibraryView({
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectKind, setNewProjectKind] = useState<ProjectKind>('show');
   const [projectFilter, setProjectFilter] = useState('all');
+  const [projectSearch, setProjectSearch] = useState('');
+  const [collectionSearch, setCollectionSearch] = useState('');
+  const [sortOrder, setSortOrder] = useState<'updated' | 'name-asc' | 'name-desc'>('updated');
+  const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
+  const [bulkCollectionTarget, setBulkCollectionTarget] = useState('');
+  const [bulkProjectTarget, setBulkProjectTarget] = useState('');
+  const [renameTarget, setRenameTarget] = useState<{ type: 'project' | 'collection'; id: string; name: string } | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const commitSnapshot = useCallback(async (
@@ -378,8 +389,12 @@ export function IntegratedLibraryView({
         return haystack.includes(query);
       });
     }
-    return [...result].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  }, [activeMaterials, collectionFilter, projectFilter, search, section, snapshot, trashEntries, typeFilter]);
+    return [...result].sort((a, b) => sortOrder === 'name-asc'
+      ? a.title.localeCompare(b.title, language === 'en' ? 'en' : 'pt-BR')
+      : sortOrder === 'name-desc'
+        ? b.title.localeCompare(a.title, language === 'en' ? 'en' : 'pt-BR')
+        : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }, [activeMaterials, collectionFilter, projectFilter, search, section, snapshot, trashEntries, typeFilter, sortOrder, language]);
 
   const collectionCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -389,9 +404,9 @@ export function IntegratedLibraryView({
     return counts;
   }, [snapshot]);
 
-  const selectedProject = snapshot?.projects.find((project) => project.id === selectedProjectId) ?? null;
+  const selectedProject = snapshot?.projects.find((project) => project.id === selectedProjectId && !project.deletedAt) ?? null;
   const selectedProjectCollections = snapshot && selectedProject
-    ? snapshot.collections.filter((collection) => snapshot.links.some((link) =>
+    ? snapshot.collections.filter((collection) => !collection.deletedAt && snapshot.links.some((link) =>
       link.subjectType === 'project' &&
       link.subjectId === selectedProject.id &&
       link.relation === 'contains' &&
@@ -407,7 +422,7 @@ export function IntegratedLibraryView({
       link.targetId === selectedProject.id,
     ))
     : [];
-  const selectedProjectCollection = selectedProjectCollections.find((collection) => collection.id === selectedProjectCollectionId) ?? null;
+  const selectedProjectCollection = selectedProjectCollections.find((collection) => collection.id === selectedProjectCollectionId && !collection.deletedAt) ?? null;
   const selectedCollectionMaterials = snapshot && selectedProjectCollection
     ? snapshot.materials.filter((material) => !material.deletedAt && material.kind !== 'chord' && material.kind !== 'tablature' && snapshot.links.some((link) =>
       link.subjectType === 'material' &&
@@ -419,6 +434,9 @@ export function IntegratedLibraryView({
 
   const createCollection = async () => {
     if (!snapshot || !newCollectionName.trim()) return;
+    const normalizedName = newCollectionName.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    const hasDuplicate = snapshot.collections.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalizedName && !snapshot.links.some((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === item.id));
+    if (hasDuplicate) { setError(text('Já existe uma pasta sem projeto com esse nome.', 'An unassigned folder with this name already exists.')); return; }
     const now = new Date().toISOString();
     const collection: CollectionRecord = {
       id: createId('collection'),
@@ -438,6 +456,7 @@ export function IntegratedLibraryView({
   const createProject = async () => {
     const name = newProjectName.trim();
     if (!name || saving) return;
+    if (snapshot?.projects.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR'))) { setError(text('Já existe um projeto com esse nome.', 'A project with this name already exists.')); return; }
     const now = new Date().toISOString();
     const project: ProjectRecord = {
       id: createId('project'),
@@ -473,6 +492,9 @@ export function IntegratedLibraryView({
 
   const createProjectCollection = async (projectId: string) => {
     if (!snapshot || !newProjectCollectionName.trim()) return;
+    const normalizedName = newProjectCollectionName.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    const hasDuplicate = snapshot.collections.some((item) => !item.deletedAt && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalizedName && snapshot.links.some((link) => link.subjectType === 'project' && link.subjectId === projectId && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === item.id));
+    if (hasDuplicate) { setError(text('Já existe uma pasta com esse nome neste projeto.', 'A folder with this name already exists in this project.')); return; }
     const now = new Date().toISOString();
     const collection: CollectionRecord = {
       id: createId('collection'),
@@ -520,7 +542,7 @@ export function IntegratedLibraryView({
         item.subjectType === 'material' && item.subjectId === materialId &&
         item.relation === 'belongs_to_project' && item.targetId === projectId,
       );
-      return exists ? current : { ...current, links: [...current.links, link] };
+      return exists ? current : { ...current, projects: current.projects.map((project) => project.id === projectId ? { ...project, updatedAt: link.createdAt } : project), links: [...current.links, link] };
     });
   };
 
@@ -573,7 +595,7 @@ export function IntegratedLibraryView({
         item.subjectType === 'material' && item.subjectId === materialId &&
         item.relation === 'in_collection' && item.targetId === collectionId,
       );
-      return exists ? current : { ...current, links: [...current.links, link] };
+      return exists ? current : { ...current, collections: current.collections.map((collection) => collection.id === collectionId ? { ...collection, updatedAt: link.createdAt } : collection), links: [...current.links, link] };
     });
   };
 
@@ -635,9 +657,164 @@ export function IntegratedLibraryView({
       ...current,
       materials: current.materials.filter((item) => item.id !== material.id),
       links: current.links.filter((link) => link.subjectId !== material.id && link.targetId !== material.id),
-      trash: current.trash.filter((entry) => !(entry.entityType === 'material' && entry.entityId === material.id)),
+      trash: current.trash.filter((entry) => !(entry.entityType === 'material' && entry.entityId === material.id)).map((entry) => ({ ...entry, previousLinks: entry.previousLinks.filter((link) => link.subjectId !== material.id && link.targetId !== material.id) })),
     }) : snapshot);
   };
+
+  const saveRename = async () => {
+    if (!renameTarget || !snapshot) return;
+    const name = renameTarget.name.trim();
+    if (!name) { setRenameError(text('Informe um nome para continuar.', 'Enter a name to continue.')); return; }
+    const normalized = name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    if (renameTarget.type === 'project') {
+      const duplicate = snapshot.projects.some((item) => !item.deletedAt && item.id !== renameTarget.id && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalized);
+      if (duplicate) { setRenameError(text('Já existe um projeto com esse nome.', 'A project with this name already exists.')); return; }
+    } else {
+      const parentIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === renameTarget.id).map((link) => link.subjectId);
+      const duplicate = snapshot.collections.some((item) => {
+        if (item.deletedAt || item.id === renameTarget.id || item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') !== normalized) return false;
+        const otherParentIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === item.id).map((link) => link.subjectId);
+        return parentIds.length === 0 ? otherParentIds.length === 0 : parentIds.some((id) => otherParentIds.includes(id));
+      });
+      if (duplicate) { setRenameError(text('Já existe uma pasta com esse nome neste projeto.', 'A folder with this name already exists in this project.')); return; }
+    }
+    const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        return renameTarget.type === 'project'
+          ? { ...current, projects: current.projects.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) }
+          : { ...current, collections: current.collections.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) };
+      });
+      setRenameTarget(null); setRenameError(null); setNotice(text('Nome atualizado.', 'Name updated.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveProjectToTrash = async (project: ProjectRecord) => {
+    if (!snapshot) return;
+    const collectionIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId);
+    const collectionIdSet = new Set(collectionIds);
+    const materialIds = new Set(snapshot.links.filter((link) => (link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && collectionIdSet.has(link.targetId))).map((link) => link.subjectId));
+    const message = text('Mover "' + project.name + '" para a Lixeira? ' + collectionIds.length + ' pasta(s) também serão movidas. Os ' + materialIds.size + ' documento(s) continuarão na Biblioteca, mas serão desvinculados deste projeto. Você poderá restaurar o projeto depois.', 'Move "' + project.name + '" to Trash? Its ' + collectionIds.length + ' folder(s) will move with it. The ' + materialIds.size + ' document(s) will remain in the Library but will be unlinked from this project. You can restore the project later.');
+    if (!globalThis.confirm(message)) return;
+    const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current || current.trash.some((entry) => entry.entityType === 'project' && entry.entityId === project.id)) return current ?? snapshot;
+        const ids = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        const previousLinks = current.links.filter((link) => (link.subjectType === 'project' && link.subjectId === project.id) || (link.targetType === 'project' && link.targetId === project.id) || (link.targetType === 'collection' && ids.has(link.targetId)));
+        const entry: TrashEntry = { id: createId('trash'), entityType: 'project', entityId: project.id, deletedAt: now, previousLinks };
+        return { ...current, projects: current.projects.map((item) => item.id === project.id ? { ...item, deletedAt: now, updatedAt: now } : item), collections: current.collections.map((item) => ids.has(item.id) ? { ...item, deletedAt: now, updatedAt: now } : item), links: current.links.filter((link) => !previousLinks.some((previous) => previous.id === link.id)), trash: [...current.trash, entry] };
+      });
+      if (selectedProjectId === project.id) { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }
+      setNotice(text('Projeto movido para a Lixeira. Os documentos foram preservados.', 'Project moved to Trash. Documents were preserved.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveCollectionToTrash = async (collection: CollectionRecord) => {
+    if (!snapshot) return;
+    const itemCount = snapshot.links.filter((link) => link.subjectType === 'material' && link.relation === 'in_collection' && link.targetId === collection.id).length;
+    if (!globalThis.confirm(text('Mover a pasta "' + collection.name + '" para a Lixeira? ' + itemCount + ' documento(s) continuarão na Biblioteca, mas deixarão de pertencer a esta pasta. A pasta poderá ser restaurada.', 'Move folder "' + collection.name + '" to Trash? Its ' + itemCount + ' document(s) will remain in the Library but will be unfiled. The folder can be restored.'))) return;
+    const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current || current.trash.some((entry) => entry.entityType === 'collection' && entry.entityId === collection.id)) return current ?? snapshot;
+        const previousLinks = current.links.filter((link) => (link.subjectType === 'project' && link.relation === 'contains' && link.targetId === collection.id) || (link.targetType === 'collection' && link.targetId === collection.id));
+        const entry: TrashEntry = { id: createId('trash'), entityType: 'collection', entityId: collection.id, deletedAt: now, previousLinks };
+        return { ...current, collections: current.collections.map((item) => item.id === collection.id ? { ...item, deletedAt: now, updatedAt: now } : item), links: current.links.filter((link) => !previousLinks.some((previous) => previous.id === link.id)), trash: [...current.trash, entry] };
+      });
+      if (selectedProjectCollectionId === collection.id) setSelectedProjectCollectionId(null);
+      setNotice(text('Pasta movida para a Lixeira. Os documentos foram preservados.', 'Folder moved to Trash. Documents were preserved.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const restoreTrashEntry = async (entry: TrashEntry) => {
+    if (!snapshot) return;
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const restoredLinks = entry.previousLinks.filter((link) => !current.links.some((existing) => existing.id === link.id));
+        if (entry.entityType === 'material') return { ...current, materials: current.materials.map((item) => item.id === entry.entityId ? { ...item, deletedAt: undefined } : item), links: [...current.links, ...restoredLinks], trash: current.trash.filter((item) => item.id !== entry.id) };
+        if (entry.entityType === 'collection') return { ...current, collections: current.collections.map((item) => item.id === entry.entityId ? { ...item, deletedAt: undefined } : item), links: [...current.links, ...restoredLinks], trash: current.trash.filter((item) => item.id !== entry.id) };
+        const childCollectionIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        return { ...current, projects: current.projects.map((item) => item.id === entry.entityId ? { ...item, deletedAt: undefined } : item), collections: current.collections.map((item) => childCollectionIds.has(item.id) ? { ...item, deletedAt: undefined } : item), links: [...current.links, ...restoredLinks], trash: current.trash.filter((item) => item.id !== entry.id) };
+      });
+      setNotice(text('Item restaurado.', 'Item restored.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const permanentlyDeleteTrashEntry = async (entry: TrashEntry) => {
+    if (!snapshot) return;
+    const record = entry.entityType === 'material' ? snapshot.materials.find((item) => item.id === entry.entityId) : entry.entityType === 'collection' ? snapshot.collections.find((item) => item.id === entry.entityId) : snapshot.projects.find((item) => item.id === entry.entityId);
+    const name = entry.entityType === 'material' ? (record as MaterialRecord | undefined)?.title : (record as CollectionRecord | ProjectRecord | undefined)?.name;
+    if (!globalThis.confirm(text('Excluir definitivamente "' + (name ?? 'item') + '"? Esta ação não poderá ser desfeita.', 'Permanently delete "' + (name ?? 'item') + '"? This cannot be undone.'))) return;
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        if (entry.entityType === 'material') return { ...current, materials: current.materials.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId) })) };
+        if (entry.entityType === 'collection') return { ...current, collections: current.collections.filter((item) => item.id !== entry.entityId), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId), trash: current.trash.filter((item) => item.id !== entry.id).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId) })) };
+        const childCollectionIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        for (const otherEntry of current.trash) {
+          if (otherEntry.entityType === 'collection') {
+            for (const link of otherEntry.previousLinks) if (link.subjectType === 'project' && link.subjectId === entry.entityId && link.relation === 'contains' && link.targetType === 'collection') childCollectionIds.add(link.targetId);
+          }
+        }
+        return { ...current, projects: current.projects.filter((item) => item.id !== entry.entityId), collections: current.collections.filter((item) => !childCollectionIds.has(item.id)), links: current.links.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)), trash: current.trash.filter((item) => item.id !== entry.id && !(item.entityType === 'collection' && childCollectionIds.has(item.entityId))).map((item) => ({ ...item, previousLinks: item.previousLinks.filter((link) => link.subjectId !== entry.entityId && link.targetId !== entry.entityId && !childCollectionIds.has(link.subjectId) && !childCollectionIds.has(link.targetId)) })) };
+      });
+      if (entry.entityType === 'project') { try { globalThis.localStorage.removeItem(getProjectRiderStorageKey(entry.entityId)); } catch { /* local storage may be unavailable. */ } }
+      setNotice(text('Item excluído definitivamente.', 'Item permanently deleted.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveSelectedToCollection = async () => {
+    if (!snapshot || !bulkCollectionTarget || selectedMaterialIds.length === 0) return;
+    const ids = new Set(selectedMaterialIds); const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const parentProjectId = current.links.find((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === bulkCollectionTarget)?.subjectId;
+        const nextLinks = current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && (link.relation === 'in_collection' || (parentProjectId && link.relation === 'belongs_to_project'))));
+        for (const id of selectedMaterialIds) {
+          nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'in_collection', targetType: 'collection', targetId: bulkCollectionTarget, createdAt: now });
+          if (parentProjectId) nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'belongs_to_project', targetType: 'project', targetId: parentProjectId, createdAt: now });
+        }
+        return { ...current, collections: current.collections.map((collection) => collection.id === bulkCollectionTarget ? { ...collection, updatedAt: now } : collection), projects: parentProjectId ? current.projects.map((project) => project.id === parentProjectId ? { ...project, updatedAt: now } : project) : current.projects, links: nextLinks };
+      });
+      setSelectedMaterialIds([]); setBulkCollectionTarget(''); setNotice(text('Documentos movidos para a pasta.', 'Documents moved to folder.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveSelectedToProject = async () => {
+    if (!snapshot || !bulkProjectTarget || selectedMaterialIds.length === 0) return;
+    const ids = new Set(selectedMaterialIds); const now = new Date().toISOString();
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const otherProjectCollectionIds = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId !== bulkProjectTarget && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+        const nextLinks = current.links.filter((link) => !(link.subjectType === 'material' && ids.has(link.subjectId) && (link.relation === 'belongs_to_project' || (link.relation === 'in_collection' && otherProjectCollectionIds.has(link.targetId)))));
+        for (const id of selectedMaterialIds) nextLinks.push({ id: createId('link'), subjectType: 'material', subjectId: id, relation: 'belongs_to_project', targetType: 'project', targetId: bulkProjectTarget, createdAt: now });
+        return { ...current, projects: current.projects.map((project) => project.id === bulkProjectTarget ? { ...project, updatedAt: now } : project), links: nextLinks };
+      });
+      setSelectedMaterialIds([]); setBulkProjectTarget(''); setNotice(text('Documentos movidos para o projeto.', 'Documents moved to project.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const moveSelectedToTrash = async () => {
+    if (!snapshot || selectedMaterialIds.length === 0) return;
+    if (!globalThis.confirm(text('Mover ' + selectedMaterialIds.length + ' documento(s) para a Lixeira? Você poderá restaurá-los depois.', 'Move ' + selectedMaterialIds.length + ' document(s) to Trash? You can restore them later.'))) return;
+    const now = new Date().toISOString(); const ids = new Set(selectedMaterialIds);
+    try {
+      await commitSnapshot((current) => {
+        if (!current) return snapshot;
+        const entries = current.materials.filter((item) => ids.has(item.id) && !item.deletedAt).map((item) => { const previousLinks = current.links.filter((link) => link.subjectType === 'material' && link.subjectId === item.id); return { id: createId('trash'), entityType: 'material' as const, entityId: item.id, deletedAt: now, previousLinks }; });
+        const removedLinkIds = new Set(entries.flatMap((entry) => entry.previousLinks.map((link) => link.id)));
+        return { ...current, materials: current.materials.map((item) => ids.has(item.id) ? { ...item, deletedAt: now } : item), links: current.links.filter((link) => !removedLinkIds.has(link.id)), trash: [...current.trash, ...entries] };
+      });
+      setSelectedMaterialIds([]); setNotice(text('Documentos movidos para a Lixeira.', 'Documents moved to Trash.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
+  };
+
+  const toggleMaterialSelection = (materialId: string) => { setSelectedMaterialIds((current) => current.includes(materialId) ? current.filter((id) => id !== materialId) : [...current, materialId]); };
 
   const openMaterial = (material: MaterialRecord, collectionId?: string) => {
     if (material.kind === 'song') onOpenSong(material, collectionId);
@@ -783,10 +960,13 @@ export function IntegratedLibraryView({
     return (
       <article key={material.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 min-w-0">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
-            <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
-            {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+          <div className="flex min-w-0 items-start gap-2">
+            {section === 'all' && !inTrash && <input type="checkbox" checked={selectedMaterialIds.includes(material.id)} onChange={() => toggleMaterialSelection(material.id)} aria-label={text('Selecionar ' + material.title, 'Select ' + material.title)} className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" />}
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
+              <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
+              {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+            </div>
           </div>
           <span className="text-[10px] text-[var(--studio-muted)] shrink-0">{formatDate(material.updatedAt, language)}</span>
         </div>
@@ -826,13 +1006,13 @@ export function IntegratedLibraryView({
                   className="max-w-36 text-xs rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-muted)] px-2 py-1.5"
                 >
                   <option value="all">{text("+ Coleção", "+ Collection")}</option>
-                  {snapshot.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
+                  {snapshot.collections.filter((collection) => !collection.deletedAt).map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
                 </select>
               )}
               {snapshot && snapshot.projects.length > 0 && (
                 <select aria-label={text("Adicionar a um projeto", "Add to a project")} defaultValue="all" onChange={(event) => { void addToProject(material.id, event.target.value); event.target.value = 'all'; }} className="max-w-36 text-xs rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-muted)] px-2 py-1.5">
                   <option value="all">{text("+ Projeto", "+ Project")}</option>
-                  {snapshot.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                  {snapshot.projects.filter((project) => !project.deletedAt).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
               )}
               </div>
@@ -843,7 +1023,39 @@ export function IntegratedLibraryView({
     );
   };
 
-  const projectRecords = snapshot?.projects ?? [];
+  const renderTrashEntry = (entry: TrashEntry) => {
+    if (entry.entityType === 'material') {
+      const material = snapshot?.materials.find((item) => item.id === entry.entityId);
+      return material ? renderMaterial(material) : null;
+    }
+    if (entry.entityType === 'collection') {
+      const collection = snapshot?.collections.find((item) => item.id === entry.entityId);
+      if (!collection) return null;
+      const itemCount = entry.previousLinks.filter((link) => link.subjectType === 'material' && link.relation === 'in_collection').length;
+      return <article key={entry.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('PASTA', 'FOLDER')}</p><h3 className="font-medium text-sm text-[var(--studio-text)] mt-1">{collection.name}</h3><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(itemCount, 'documento', 'documentos', 'document', 'documents')} · {text('excluída em', 'deleted on')} {formatDate(entry.deletedAt, language)}</p></div><div className="flex gap-3"><button type="button" onClick={() => void restoreTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" />{text('Restaurar', 'Restore')}</button><button type="button" onClick={() => void permanentlyDeleteTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" />{text('Excluir definitivamente', 'Delete permanently')}</button></div></article>;
+    }
+    const project = snapshot?.projects.find((item) => item.id === entry.entityId);
+    if (!project) return null;
+    const childIds = new Set(entry.previousLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+    const itemCount = new Set(entry.previousLinks.filter((link) => link.subjectType === 'material' && ((link.relation === 'belongs_to_project' && link.targetId === project.id) || (link.relation === 'in_collection' && childIds.has(link.targetId)))).map((link) => link.subjectId)).size;
+    return <article key={entry.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('PROJETO', 'PROJECT')}</p><h3 className="font-medium text-sm text-[var(--studio-text)] mt-1">{project.name}</h3><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(childIds.size, 'pasta', 'pastas', 'folder', 'folders')} · {countLabel(itemCount, 'documento', 'documentos', 'document', 'documents')} · {text('excluído em', 'deleted on')} {formatDate(entry.deletedAt, language)}</p></div><div className="flex gap-3"><button type="button" onClick={() => void restoreTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" />{text('Restaurar', 'Restore')}</button><button type="button" onClick={() => void permanentlyDeleteTrashEntry(entry)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" />{text('Excluir definitivamente', 'Delete permanently')}</button></div></article>;
+  };
+
+  const projectRecords = (snapshot?.projects ?? []).filter((project) => !project.deletedAt);
+  const visibleProjectRecords = projectRecords
+    .filter((project) => `${project.name} ${project.description}`.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(projectSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
+    .sort((a, b) => sortOrder === 'name-asc'
+      ? a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR')
+      : sortOrder === 'name-desc'
+        ? b.name.localeCompare(a.name, language === 'en' ? 'en' : 'pt-BR')
+        : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const visibleCollections = (snapshot?.collections ?? [])
+    .filter((collection) => !collection.deletedAt && collection.name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(collectionSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
+    .sort((a, b) => sortOrder === 'name-asc'
+      ? a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR')
+      : sortOrder === 'name-desc'
+        ? b.name.localeCompare(a.name, language === 'en' ? 'en' : 'pt-BR')
+        : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const projectLinks = snapshot?.links ?? [];
   const projectMaterials = snapshot?.materials ?? [];
 
@@ -853,7 +1065,7 @@ export function IntegratedLibraryView({
         <div>
           <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">NAVARRO / WORKSPACE</p>
           <h2 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{text('Projetos', 'Projects')}</h2>
-          <p className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(snapshot?.projects.length ?? 0, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
+          <p className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(projectRecords.length, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-[var(--studio-muted)]">{saving ? text('Salvando...', 'Saving...') : text('Salvo neste dispositivo', 'Saved on this device')}</span>
@@ -874,13 +1086,19 @@ export function IntegratedLibraryView({
       {section === 'projects' ? (
         selectedProject ? (
           <section className="space-y-5">
-            <button type="button" onClick={() => { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }} className="inline-flex items-center gap-1 text-sm text-[var(--studio-accent)]">
-              <ChevronLeft className="w-4 h-4" /> {text('Todos os projetos', 'All projects')}
-            </button>
+            <nav aria-label={text('Caminho atual', 'Current location')} className="flex flex-wrap items-center gap-2 text-sm text-[var(--studio-muted)]">
+              <button type="button" onClick={() => { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }} className="text-[var(--studio-accent)] hover:underline">{text('Projetos', 'Projects')}</button>
+              <span aria-hidden="true">/</span>
+              {selectedProjectCollection ? <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-[var(--studio-accent)] hover:underline">{selectedProject.name}</button> : <span className="text-[var(--studio-text)]">{selectedProject.name}</span>}
+              {selectedProjectCollection && <><span aria-hidden="true">/</span><span className="text-[var(--studio-text)]">{selectedProjectCollection.name}</span></>}
+            </nav>
             <header className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">PROJETO / {selectedProject.kind === 'show' ? 'SHOW' : selectedProject.kind === 'band' ? text('BANDA', 'BAND') : selectedProject.kind === 'recording' ? text('GRAVAÇÃO', 'RECORDING') : selectedProject.kind === 'practice' ? text('ENSAIO', 'REHEARSAL') : text('TRABALHO', 'WORK')}</p>
-                <h3 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{selectedProject.name}</h3>
+                <div className="flex items-center gap-2 mt-1">
+                  <h3 className="text-2xl font-semibold text-[var(--studio-text)]">{selectedProject.name}</h3>
+                  <details className="relative"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: selectedProject.id, name: selectedProject.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => void moveProjectToTrash(selectedProject)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                </div>
                 <p className="text-sm text-[var(--studio-muted)] mt-1">{text('As músicas ficam organizadas em pastas. O Rider Técnico pertence ao projeto inteiro.', 'Songs are organized in collections. The technical rider belongs to the entire project.')}</p>
               </div>
               <button type="button" onClick={() => onOpenRider(selectedProject.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-4 py-2.5 text-sm font-medium">
@@ -899,8 +1117,7 @@ export function IntegratedLibraryView({
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-xs text-[var(--studio-accent)]">← {selectedProject.name}</button>
-                    <h4 className="text-xl font-semibold text-[var(--studio-text)] mt-1">{selectedProjectCollection.name}</h4>
+                    <div className="flex items-center gap-2 mt-1"><h4 className="text-xl font-semibold text-[var(--studio-text)]">{selectedProjectCollection.name}</h4><details className="relative"><summary className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary><div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: selectedProjectCollection.id, name: selectedProjectCollection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(selectedProjectCollection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></div>
                     <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Documentos CifraLab desta música', 'CifraLab documents for this song')}</p>
                   </div>
                   <button type="button" onClick={() => onCreateSong(selectedProjectCollection.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-3 py-2 text-sm font-medium">
@@ -938,7 +1155,7 @@ export function IntegratedLibraryView({
                     <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Cada pasta representa uma música e reúne seus documentos CifraLab.', 'Each collection represents a song and brings its CifraLab documents together.')}</p>
                   </div>
                   <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void createProjectCollection(selectedProject.id); }}>
-                    <input value={newProjectCollectionName} onChange={(event) => setNewProjectCollectionName(event.target.value)} placeholder={text("Nome da música", "Song name")} aria-label={text("Nome da música", "Song name")} className="w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
+                    <input value={newProjectCollectionName} onChange={(event) => setNewProjectCollectionName(event.target.value)} maxLength={100} placeholder={text("Nome da música", "Song name")} aria-label={text("Nome da música", "Song name")} className="w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
                     <button type="submit" disabled={!newProjectCollectionName.trim()} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm disabled:opacity-40"><FolderPlus className="w-4 h-4" /> {text('Criar pasta', 'Create collection')}</button>
                   </form>
                 </div>
@@ -953,13 +1170,15 @@ export function IntegratedLibraryView({
                     {selectedProjectCollections.map((collection) => {
                       const count = collectionCounts.get(collection.id) ?? 0;
                       return (
-                        <button key={collection.id} type="button" onClick={() => setSelectedProjectCollectionId(collection.id)} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors">
-                          <div className="flex items-center justify-between gap-3">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"><FolderPlus className="w-4 h-4" /></span>
-                            <span className="text-[10px] text-[var(--studio-muted)]">{countLabel(count, 'documento', 'documentos', 'document', 'documents')}</span>
+                        <article key={collection.id} className="studio-card p-4 hover:border-[var(--studio-accent-border)] transition-colors">
+                          <div className="flex items-start justify-between gap-2">
+                            <button type="button" onClick={() => setSelectedProjectCollectionId(collection.id)} className="min-w-0 flex-1 text-left">
+                              <div className="flex items-center justify-between gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"><FolderPlus className="w-4 h-4" /></span><span className="text-[10px] text-[var(--studio-muted)]">{countLabel(count, 'documento', 'documentos', 'document', 'documents')}</span></div>
+                              <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-3 truncate">{collection.name}</h5><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizada em ', 'Updated ')}{formatDate(collection.updatedAt, language)}</p>
+                            </button>
+                            <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                           </div>
-                          <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-3">{collection.name}</h5>
-                        </button>
+                        </article>
                       );
                     })}
                   </div>
@@ -980,6 +1199,7 @@ export function IntegratedLibraryView({
                 <label htmlFor="navarro-project-name" className="block text-xs font-medium text-[var(--studio-muted)]">{text('Nome do projeto', 'Project name')}</label>
                 <input
                   id="navarro-project-name"
+                  maxLength={100}
                   value={newProjectName}
                   onChange={(event) => setNewProjectName(event.target.value)}
                   placeholder={text("Ex.: Turnê de verão", "e.g. Summer tour")}
@@ -1016,19 +1236,24 @@ export function IntegratedLibraryView({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {projectRecords.map((project) => {
-                  const folderCount = projectLinks.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').length;
+              <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder={text('Buscar projetos...', 'Search projects...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div>
+                <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
+              </div>
+              {visibleProjectRecords.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhum projeto corresponde à busca.', 'No projects match your search.')}</div> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleProjectRecords.map((project) => {
+                  const folderCount = projectLinks.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection' && !snapshot?.collections.find((collection) => collection.id === link.targetId)?.deletedAt).length;
                   const riderCount = projectLinks.filter((link) => link.subjectType === 'material' && link.relation === 'belongs_to_project' && link.targetId === project.id && projectMaterials.some((material) => material.id === link.subjectId && material.kind === 'rider')).length;
                   const kindLabel = project.kind === 'band' ? text('Banda', 'Band') : project.kind === 'show' ? 'Show' : project.kind === 'recording' ? text('Gravação', 'Recording') : project.kind === 'practice' ? text('Ensaio', 'Rehearsal') : text('Projeto', 'Project');
-                  return (
-                    <button key={project.id} type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors">
-                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p>
-                      <h4 className="font-semibold text-sm text-[var(--studio-text)] mt-1">{project.name}</h4>
-                      <p className="text-xs text-[var(--studio-muted)] mt-2">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p>
+                  return <article key={project.id} className="studio-card flex items-start justify-between gap-2 p-4 hover:border-[var(--studio-accent-border)] transition-colors">
+                    <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="min-w-0 flex-1 text-left">
+                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
                     </button>
-                  );
+                    <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => void moveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                  </article>;
                 })}
+              </div>}
               </div>
             )}
           </section>
@@ -1039,18 +1264,14 @@ export function IntegratedLibraryView({
             <input value={newCollectionName} onChange={(event) => setNewCollectionName(event.target.value)} placeholder={text("Nome da nova coleção", "New collection name")} className="flex-1 min-w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
             <button type="submit" disabled={!newCollectionName.trim()} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm disabled:opacity-40"><Plus className="w-4 h-4" /> {text('Criar coleção', 'Create collection')}</button>
           </form>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {snapshot?.collections.map((collection) => (
-              <button key={collection.id} type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="text-left rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]">
-                <p className="font-medium text-sm text-[var(--studio-text)]">{collection.name}</p>
-                <p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')}</p>
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-wrap gap-2"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={collectionSearch} onChange={(event) => setCollectionSearch(event.target.value)} placeholder={text('Buscar pastas...', 'Search folders...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select></div>
+          {visibleCollections.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhuma pasta encontrada.', 'No folders found.')}</div> : <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {visibleCollections.map((collection) => <article key={collection.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]"><button type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="min-w-0 flex-1 text-left"><p className="truncate font-medium text-sm text-[var(--studio-text)]">{collection.name}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')} · {formatDate(collection.updatedAt, language)}</p></button><details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></article>)}
+          </div>}
         </section>
       ) : (
         <>
-          {section !== 'overview' && (
+          {section !== 'overview' && section !== 'trash' && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-48">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--studio-muted)]" />
@@ -1072,10 +1293,23 @@ export function IntegratedLibraryView({
                 <option value="all">{text("Todas as coleções", "All collections")}</option>
                 {snapshot?.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
               </select>
+              <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
               <div className="inline-flex border border-[var(--studio-border)] rounded-lg p-1">
                 <button type="button" onClick={() => setLayout('grid')} aria-label={text("Visualização em grade", "Grid view")} className={`p-1.5 rounded ${layout === 'grid' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><Grid2X2 className="w-4 h-4" /></button>
                 <button type="button" onClick={() => setLayout('list')} aria-label={text("Visualização em lista", "List view")} className={`p-1.5 rounded ${layout === 'list' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><List className="w-4 h-4" /></button>
               </div>
+            </div>
+          )}
+
+          {section === 'all' && selectedMaterialIds.length > 0 && (
+            <div className="studio-card flex flex-wrap items-center gap-2 p-3">
+              <span className="mr-auto text-sm font-medium text-[var(--studio-text)]">{countLabel(selectedMaterialIds.length, 'item selecionado', 'itens selecionados', 'selected item', 'selected items')}</span>
+              <select value={bulkCollectionTarget} onChange={(event) => setBulkCollectionTarget(event.target.value)} className="max-w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-2 py-2 text-xs"><option value="">{text('Mover para pasta…', 'Move to folder…')}</option>{visibleCollections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select>
+              <button type="button" disabled={!bulkCollectionTarget} onClick={() => void moveSelectedToCollection()} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-xs disabled:opacity-40">{text('Mover', 'Move')}</button>
+              <select value={bulkProjectTarget} onChange={(event) => setBulkProjectTarget(event.target.value)} className="max-w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-2 py-2 text-xs"><option value="">{text('Mover para projeto…', 'Move to project…')}</option>{projectRecords.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>
+              <button type="button" disabled={!bulkProjectTarget} onClick={() => void moveSelectedToProject()} className="rounded-lg border border-[var(--studio-border)] px-3 py-2 text-xs disabled:opacity-40">{text('Mover', 'Move')}</button>
+              <button type="button" onClick={() => void moveSelectedToTrash()} className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-500"><Trash2 className="h-3.5 w-3.5" />{text('Excluir', 'Delete')}</button>
+              <button type="button" onClick={() => setSelectedMaterialIds([])} className="rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]" aria-label={text('Limpar seleção', 'Clear selection')}><X className="h-4 w-4" /></button>
             </div>
           )}
 
@@ -1090,7 +1324,9 @@ export function IntegratedLibraryView({
             </div>
           )}
 
-          {visibleMaterials.length === 0 ? (
+          {section === 'trash' ? (
+            trashEntries.length === 0 ? <div className="studio-card p-8 text-center text-sm text-[var(--studio-muted)]">{text('A Lixeira está vazia.', 'Trash is empty.')}</div> : <div className="space-y-2">{trashEntries.map(renderTrashEntry)}</div>
+          ) : visibleMaterials.length === 0 ? (
             <div className="studio-card p-8 text-center text-sm text-[var(--studio-muted)]">{text('Nenhum material encontrado.', 'No items found.')}</div>
           ) : (
             <div className={layout === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3' : 'space-y-2'}>
@@ -1102,6 +1338,8 @@ export function IntegratedLibraryView({
           )}
         </>
       )}
+      {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
+      {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onKeyDown={(event) => { if (event.key === 'Escape') { setRenameTarget(null); setRenameError(null); } }} onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : text('Renomear pasta', 'Rename folder')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
     </div>
   );
