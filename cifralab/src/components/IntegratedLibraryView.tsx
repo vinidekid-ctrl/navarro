@@ -226,7 +226,7 @@ export function IntegratedLibraryView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<WorkspaceSnapshot | null>(null);
-  const [section, setSection] = useState<LibrarySection>('projects');
+  const [section, setSection] = useState<LibrarySection>(() => (projectId || new URLSearchParams(window.location.search).get('projectId')) ? 'projects' : 'overview');
   const [requestedProjectId, setRequestedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [riderStorageRevision, setRiderStorageRevision] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
@@ -1515,12 +1515,38 @@ export function IntegratedLibraryView({
                 { label: text('Coleções', 'Collections'), count: snapshot?.collections.length ?? 0, action: () => setSection('collections') },
               ].map((item) => <button key={item.label} type="button" onClick={item.action} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors"><p className="text-2xl font-semibold text-[var(--studio-text)]">{item.count}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{item.label}</p></button>)}
             </div>
-            {projectRecords.length > 0 && <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[var(--studio-text)]">{text('Projetos recentes', 'Recent projects')}</h3><button type="button" onClick={() => setSection('projects')} className="text-xs text-[var(--studio-accent-text)] hover:underline">{text('Ver todos', 'View all')}</button></div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {[...projectRecords].sort((a,b) => Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3).map((project) => <button key={project.id} type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setSection('projects'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="studio-card overflow-hidden text-left hover:border-[var(--studio-accent-border)] transition-colors"><div className="aspect-[16/7]"><ProjectThumbnail project={project} /></div><div className="p-3"><p className="truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{formatDate(project.updatedAt, language)}</p></div></button>)}
-              </div>
-            </section>}
+            {projectRecords.length > 0 ? (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[var(--studio-text)]">{text('Projetos recentes', 'Recent projects')}</h3><button type="button" onClick={() => setSection('projects')} className="text-xs text-[var(--studio-accent-text)] hover:underline">{text('Ver todos', 'View all')}</button></div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {[...projectRecords].sort((a,b) => Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3).map((project) => (
+                    <article key={project.id} className="studio-card overflow-hidden">
+                      <div className="relative aspect-[16/7]">
+                        <ProjectThumbnail project={project} />
+                        <details className="absolute right-2 top-2 z-10">
+                          <summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg border border-white/15 bg-black/55 p-2 text-white backdrop-blur"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary>
+                          <div className="absolute right-0 mt-1 w-52 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl">
+                            <button type="button" onClick={() => { setThumbnailTarget(project.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>
+                            {typeof project.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}
+                            <button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button>
+                            <button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button>
+                          </div>
+                        </details>
+                      </div>
+                      <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setSection('projects'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="block w-full p-3 text-left hover:bg-[var(--studio-subtle)] transition-colors">
+                        <p className="truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</p>
+                        <p className="mt-1 text-[10px] text-[var(--studio-muted)]">{formatDate(project.updatedAt, language)}</p>
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : (
+              <section className="studio-card flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div><h3 className="text-sm font-semibold text-[var(--studio-text)]">{text('Sua biblioteca começa com um projeto', 'Your library starts with a project')}</h3><p className="mt-1 max-w-xl text-xs leading-5 text-[var(--studio-muted)]">{text('Reúna músicas, documentos e o Rider Técnico de cada show em um só lugar.', 'Bring songs, documents, and each show’s technical rider together in one place.')}</p></div>
+                <button type="button" onClick={() => setSection('projects')} className="studio-btn-accent inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"><Plus className="h-4 w-4" />{text('Criar projeto', 'Create project')}</button>
+              </section>
+            )}
             </div>
           )}
 
