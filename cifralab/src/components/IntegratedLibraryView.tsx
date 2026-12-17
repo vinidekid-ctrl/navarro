@@ -46,6 +46,8 @@ type MaterialFilter = 'all' | 'song' | 'chord' | 'tablature' | 'note' | 'documen
 
 interface IntegratedLibraryViewProps {
   language: LanguageCode;
+  projectId: string | null;
+  riderRefreshKey: number;
   folders: ProjectFolder[];
   chords: SavedChord[];
   tablatures: SavedTablature[];
@@ -148,6 +150,8 @@ function mergeSnapshot(
 
 export function IntegratedLibraryView({
   language,
+  projectId,
+  riderRefreshKey,
   folders,
   chords,
   tablatures,
@@ -187,23 +191,14 @@ export function IntegratedLibraryView({
   const [selectedProjectCollectionId, setSelectedProjectCollectionId] = useState<string | null>(null);
 
   useEffect(() => {
-    const handleProjectContext = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const data = event.data;
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'NAVARRO_RIDER_REFRESH') {
-        setRiderStorageRevision((revision) => revision + 1);
-        return;
-      }
-      if (data.type !== 'NAVARRO_PROJECT_CONTEXT') return;
-      const projectId = typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null;
-      setRequestedProjectId(projectId);
-      setSelectedProjectId(projectId);
-      setSelectedProjectCollectionId(null);
-    };
-    window.addEventListener('message', handleProjectContext);
-    return () => window.removeEventListener('message', handleProjectContext);
-  }, []);
+    setRequestedProjectId(projectId);
+    setSelectedProjectId(projectId);
+    setSelectedProjectCollectionId(null);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (riderRefreshKey > 0) setRiderStorageRevision((revision) => revision + 1);
+  }, [riderRefreshKey]);
   useEffect(() => {
     const handleRiderStorageChange = (event: StorageEvent) => {
       const riderKey = requestedProjectId ? getProjectRiderStorageKey(requestedProjectId) : LEGACY_RIDER_STORAGE_KEY;
