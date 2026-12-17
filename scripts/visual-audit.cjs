@@ -104,7 +104,22 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         if (await inspectorToggle.isVisible().catch(() => false)) {
           await inspectorToggle.click();
           await frame.locator('#document-key').waitFor({ state: 'visible' });
-          await frame.getByRole('dialog', { name: 'Inspetor' }).waitFor({ state: 'visible' });
+          const inspectorDialog = frame.getByRole('dialog', { name: 'Inspetor' });
+          await inspectorDialog.waitFor({ state: 'visible' });
+          await inspectorDialog.evaluate((dialog) => {
+            const focusable = Array.from(dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+            if (document.activeElement !== focusable[0]) throw new Error('Inspector did not move focus to its first control');
+          });
+          await page.keyboard.press('Shift+Tab');
+          await inspectorDialog.evaluate((dialog) => {
+            const focusable = Array.from(dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+            if (document.activeElement !== focusable[focusable.length - 1]) throw new Error('Inspector focus escaped through Shift+Tab');
+          });
+          await page.keyboard.press('Tab');
+          await inspectorDialog.evaluate((dialog) => {
+            const focusable = Array.from(dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+            if (document.activeElement !== focusable[0]) throw new Error('Inspector focus did not wrap to its first control');
+          });
           await capture('cifralab-inspector', frame.locator('body'));
           await auditA11y('cifralab-inspector', viewport.name, frame.locator('body'));
           await page.keyboard.press('Escape');
