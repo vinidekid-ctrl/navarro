@@ -2,7 +2,7 @@ name: NAVARRO — Browser QA (Playwright, Rider save and persistence)
 
 on:
   push:
-    branches: [feat/project-rider-storage-navigation-clean-20261217, design/navarro-visual-audit-dec17]
+    branches: [main]
     paths:
       - "navarro-criador-de-rider-clean/**"
       - "cifralab/**"
