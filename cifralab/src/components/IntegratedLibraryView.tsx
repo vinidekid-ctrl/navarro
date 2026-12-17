@@ -13,8 +13,6 @@ import {
   X,
   MoreHorizontal,
   Pencil,
-  FolderInput,
-  Check,
 } from 'lucide-react';
 import type {
   CollectionRecord,
@@ -935,7 +933,7 @@ export function IntegratedLibraryView({
       <article key={material.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 min-w-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
-            {!inTrash && <input type="checkbox" checked={selectedMaterialIds.includes(material.id)} onChange={() => toggleMaterialSelection(material.id)} aria-label={text('Selecionar ' + material.title, 'Select ' + material.title)} className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" />}
+            {section === 'all' && !inTrash && <input type="checkbox" checked={selectedMaterialIds.includes(material.id)} onChange={() => toggleMaterialSelection(material.id)} aria-label={text('Selecionar ' + material.title, 'Select ' + material.title)} className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" />}
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
               <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
@@ -1240,7 +1238,7 @@ export function IntegratedLibraryView({
         </section>
       ) : (
         <>
-          {section !== 'overview' && (
+          {section !== 'overview' && section !== 'trash' && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-48">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--studio-muted)]" />
@@ -1249,8 +1247,6 @@ export function IntegratedLibraryView({
               <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as MaterialFilter)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm">
                 <option value="all">{text("Todos os tipos", "All types")}</option>
                 <option value="song">{text('Músicas', 'Songs')}</option>
-                <option value="chord">{text('Acordes', 'Chords')}</option>
-                <option value="tablature">Tablaturas</option>
                 <option value="note">{text("Notas", "Notes")}</option>
                 <option value="document">{text("Documentos", "Documents")}</option>
                 <option value="rider">Riders</option>
