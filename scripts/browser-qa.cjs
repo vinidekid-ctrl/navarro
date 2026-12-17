@@ -98,6 +98,10 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     const coverOptions = frame.locator('[data-testid^="project-cover-option-"]');
     await coverOptions.first().waitFor({ state: 'visible', timeout: 10000 });
     assert.equal(await coverOptions.count(), 20, 'The cover picker must expose all 20 generated covers.');
+    const coverColors = await coverOptions.locator('[data-testid="project-thumbnail"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-cover-color')));
+    assert.equal(new Set(coverColors).size, 20, 'All 20 generated covers must use distinct dominant colors.');
+    assert.ok(coverColors.every(Boolean), 'Every generated cover must expose its dominant color for QA.');
+
     await page.screenshot({ path: path.join(artifactsDir, 'navarro-project-cover-gallery.png'), fullPage: true });
     await frame.getByTestId('project-cover-option-7').click();
     await frame.getByRole('dialog', { name: 'Escolha uma capa' }).waitFor({ state: 'detached', timeout: 10000 });
