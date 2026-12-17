@@ -15,6 +15,7 @@ import {
   Pencil,
   ImagePlus,
   ExternalLink,
+  Copy,
 } from 'lucide-react';
 import type {
   CollectionRecord,
@@ -53,8 +54,9 @@ interface IntegratedLibraryViewProps {
   folders: ProjectFolder[];
   chords: SavedChord[];
   tablatures: SavedTablature[];
-  onOpenSong: (song: MaterialRecord, collectionId?: string) => void;
+  onOpenSong: (song: MaterialRecord, collectionId?: string, returnSection?: LibrarySection) => void;
   onCreateSong: (collectionId: string) => void;
+  initialSection?: LibrarySection;
   onOpenRider: (projectId: string) => void;
 }
 
@@ -96,37 +98,32 @@ function getExternalMusicUrl(material: MaterialRecord): string | null {
 
 function ProjectThumbnail({ project, className = '' }: { project: ProjectRecord; className?: string }) {
   const cover = typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
-  if (cover) return <img src={cover} alt="" className={`h-full w-full object-cover ${className}`} />;
-  const accent = project.kind === 'recording' ? '#C94B45' : project.kind === 'band' ? '#6D8F82' : project.kind === 'practice' ? '#8A83A8' : '#B58B62';
+  const accent = project.kind === 'recording' ? '#D65A52' : project.kind === 'band' ? '#78988A' : project.kind === 'practice' ? '#938CB4' : '#B58B62';
+  const kindLabel = project.kind === 'recording' ? 'RECORDING' : project.kind === 'band' ? 'BAND' : project.kind === 'practice' ? 'REHEARSAL' : project.kind === 'show' ? 'LIVE / SHOW' : 'PROJECT';
   return (
-    <div className={`relative isolate overflow-hidden bg-[#121417] ${className}`} aria-hidden="true">
-      <svg viewBox="0 0 640 300" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id={`cover-${project.id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#24292E" />
-            <stop offset="1" stopColor="#101214" />
-          </linearGradient>
-          <pattern id={`grid-${project.id}`} width="28" height="28" patternUnits="userSpaceOnUse">
-            <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#FFFFFF" strokeOpacity=".055" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect width="640" height="300" fill={`url(#cover-${project.id})`} />
-        <rect width="640" height="300" fill={`url(#grid-${project.id})`} />
-        <circle cx="520" cy="72" r="118" fill={accent} opacity=".14" />
-        <circle cx="520" cy="72" r="78" fill="none" stroke={accent} strokeWidth="1.5" opacity=".6" />
-        <circle cx="520" cy="72" r="48" fill="none" stroke={accent} strokeWidth="1" opacity=".35" />
-        <path d="M0 236 C90 190 135 268 230 216 S380 180 470 224 S570 255 640 205" fill="none" stroke={accent} strokeWidth="3" opacity=".9" />
-        <path d="M0 255 C90 209 135 287 230 235 S380 199 470 243 S570 274 640 224" fill="none" stroke="#F0EEE8" strokeWidth="1" opacity=".35" />
-        <path d="M64 72 V172 M64 72 L112 58 V148" fill="none" stroke={accent} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" opacity=".95" />
-        <circle cx="48" cy="178" r="18" fill={accent} />
-        <circle cx="96" cy="154" r="18" fill={accent} />
-        <path d="M0 0 H640 V8 H0Z" fill={accent} opacity=".85" />
-      </svg>
-      <span className="absolute bottom-3 left-4 text-[10px] font-semibold tracking-[.28em] text-[#F0EEE8]/65">NAVARRO / {project.kind.toUpperCase()}</span>
+    <div className={'relative isolate h-full w-full overflow-hidden bg-[#101214] ' + className}>
+      {cover ? <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" /> : (
+        <>
+          <svg viewBox="0 0 640 640" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id={'navarro-cover-gradient-' + project.id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#252B30" /><stop offset=".52" stopColor="#15191D" /><stop offset="1" stopColor="#090B0D" /></linearGradient>
+              <pattern id={'navarro-cover-grid-' + project.id} width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#FFFFFF" strokeOpacity=".055" strokeWidth="1" /></pattern>
+            </defs>
+            <rect width="640" height="640" fill={'url(#navarro-cover-gradient-' + project.id + ')'} /><rect width="640" height="640" fill={'url(#navarro-cover-grid-' + project.id + ')'} />
+            <path d="M0 0H640V12H0Z" fill={accent} />
+            <circle cx="448" cy="270" r="205" fill={accent} opacity=".10" /><circle cx="448" cy="270" r="164" fill="none" stroke={accent} strokeWidth="2" opacity=".8" /><circle cx="448" cy="270" r="126" fill="none" stroke="#F0EEE8" strokeWidth="1" opacity=".28" /><circle cx="448" cy="270" r="86" fill="none" stroke={accent} strokeWidth="2" opacity=".55" /><circle cx="448" cy="270" r="18" fill={accent} opacity=".95" />
+            <path d="M0 392L116 332L190 374L278 288L356 340L438 230L522 284L640 194" fill="none" stroke={accent} strokeWidth="3" opacity=".82" /><path d="M0 414L116 354L190 396L278 310L356 362L438 252L522 306L640 216" fill="none" stroke="#F0EEE8" strokeWidth="1" opacity=".3" />
+            <path d="M54 142V246M54 142L104 126V222" fill="none" stroke={accent} strokeWidth="9" strokeLinecap="square" strokeLinejoin="miter" opacity=".95" /><circle cx="38" cy="258" r="17" fill={accent} /><circle cx="120" cy="232" r="17" fill={accent} /><path d="M0 574H640" stroke="#FFFFFF" strokeOpacity=".12" />
+          </svg>
+          <div className="absolute inset-0 flex flex-col justify-between p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3"><span className="text-[10px] font-semibold tracking-[.28em] text-white/75">NAVARRO</span><span className="rounded-full border border-white/15 bg-black/20 px-2 py-1 text-[9px] font-medium tracking-[.16em] text-white/65">{kindLabel}</span></div>
+            <div className="max-w-[88%]"><p className="mb-2 text-[9px] font-semibold tracking-[.24em] text-white/55">{project.kind === 'show' ? 'LIVE PROJECT' : 'MUSIC WORKSPACE'}</p><p className="line-clamp-3 break-words text-[clamp(1.15rem,3vw,2.15rem)] font-semibold leading-[1.02] tracking-tight text-white [text-shadow:0_2px_18px_rgba(0,0,0,.55)]">{project.name}</p><div className="mt-4 flex items-center gap-2"><span className="h-1 w-8 rounded-full" style={{ backgroundColor: accent }} /><span className="text-[9px] font-medium tracking-[.2em] text-white/55">PROJECT SERIES / 01</span></div></div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
-
 function mergeSnapshot(
   current: WorkspaceSnapshot,
   incoming: WorkspaceSnapshot,
@@ -200,6 +197,7 @@ export function IntegratedLibraryView({
   onOpenSong,
   onCreateSong,
   onOpenRider,
+  initialSection,
 }: IntegratedLibraryViewProps) {
   const languageRef = useRef(language);
   languageRef.current = language;
@@ -226,7 +224,7 @@ export function IntegratedLibraryView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<WorkspaceSnapshot | null>(null);
-  const [section, setSection] = useState<LibrarySection>(() => (projectId || new URLSearchParams(window.location.search).get('projectId')) ? 'projects' : 'overview');
+  const [section, setSection] = useState<LibrarySection>(() => (projectId || new URLSearchParams(window.location.search).get('projectId')) ? 'projects' : initialSection ?? 'overview');
   const [requestedProjectId, setRequestedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [riderStorageRevision, setRiderStorageRevision] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
@@ -422,27 +420,23 @@ export function IntegratedLibraryView({
 
     if (typeFilter !== 'all') result = result.filter((item) => item.kind === typeFilter);
     if (projectFilter !== 'all') {
-      const ids = new Set((snapshot?.links ?? [])
-        .filter((link) => link.relation === 'belongs_to_project' && link.targetId === projectFilter)
-        .map((link) => link.subjectId));
+      const projectCollectionIds = new Set((snapshot?.links ?? []).filter((link) => link.subjectType === 'project' && link.subjectId === projectFilter && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+      const ids = new Set((snapshot?.links ?? []).filter((link) => (link.subjectType === 'material' && link.relation === 'belongs_to_project' && link.targetId === projectFilter) || (link.subjectType === 'material' && link.relation === 'in_collection' && projectCollectionIds.has(link.targetId))).map((link) => link.subjectId));
       result = result.filter((item) => ids.has(item.id));
     }
     if (collectionFilter !== 'all') {
-      const ids = new Set((snapshot?.links ?? [])
-        .filter((link) => link.relation === 'in_collection' && link.targetId === collectionFilter)
-        .map((link) => link.subjectId));
+      const ids = new Set((snapshot?.links ?? []).filter((link) => link.subjectType === 'material' && link.relation === 'in_collection' && link.targetId === collectionFilter).map((link) => link.subjectId));
       result = result.filter((item) => ids.has(item.id));
     }
     const query = search.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
     if (query) {
+      const links = snapshot?.links ?? [];
       result = result.filter((item) => {
-        const haystack = [
-          item.title,
-          item.artist ?? '',
-          item.description ?? '',
-          ...item.tags,
-          JSON.stringify(item.content),
-        ].join(' ').toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+        const collectionIds = links.filter((link) => link.subjectType === 'material' && link.subjectId === item.id && link.relation === 'in_collection').map((link) => link.targetId);
+        const projectIds = links.filter((link) => link.subjectType === 'material' && link.subjectId === item.id && link.relation === 'belongs_to_project').map((link) => link.targetId);
+        for (const collectionId of collectionIds) projectIds.push(...links.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetId === collectionId).map((link) => link.subjectId));
+        const relatedNames = [...(snapshot?.collections ?? []).filter((collection) => collectionIds.includes(collection.id)).map((collection) => collection.name), ...(snapshot?.projects ?? []).filter((project) => projectIds.includes(project.id)).map((project) => project.name)];
+        const haystack = [item.title, item.artist ?? '', item.description ?? '', ...item.tags, ...relatedNames, JSON.stringify(item.content)].join(' ').toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
         return haystack.includes(query);
       });
     }
@@ -455,9 +449,8 @@ export function IntegratedLibraryView({
 
   const collectionCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const link of snapshot?.links ?? []) {
-      if (link.relation === 'in_collection') counts.set(link.targetId, (counts.get(link.targetId) ?? 0) + 1);
-    }
+    const activeMaterialIds = new Set((snapshot?.materials ?? []).filter((item) => !item.deletedAt).map((item) => item.id));
+    for (const link of snapshot?.links ?? []) if (link.subjectType === 'material' && link.relation === 'in_collection' && activeMaterialIds.has(link.subjectId)) counts.set(link.targetId, (counts.get(link.targetId) ?? 0) + 1);
     return counts;
   }, [snapshot]);
 
@@ -524,13 +517,15 @@ export function IntegratedLibraryView({
     }
     try {
       const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 960 / bitmap.width, 540 / bitmap.height);
+      const cropSize = Math.min(bitmap.width, bitmap.height);
+      const cropX = Math.round((bitmap.width - cropSize) / 2);
+      const cropY = Math.round((bitmap.height - cropSize) / 2);
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.width = 1200;
+      canvas.height = 1200;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas indisponível.');
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, cropX, cropY, cropSize, cropSize, 0, 0, 1200, 1200);
       bitmap.close();
       const coverDataUrl = canvas.toDataURL('image/jpeg', 0.82);
       const now = new Date().toISOString();
@@ -661,13 +656,23 @@ export function IntegratedLibraryView({
 
   const removeFromProject = async (materialId: string, projectId: string) => {
     if (!snapshot) return;
-    await commitSnapshot((current) => current ? ({
-      ...current,
-      links: current.links.filter((link) =>
-        !(link.subjectType === 'material' && link.subjectId === materialId &&
-          link.relation === 'belongs_to_project' && link.targetId === projectId),
-      ),
-    }) : snapshot);
+    await commitSnapshot((current) => {
+      if (!current) return snapshot;
+      const projectCollectionIds = new Set(current.links.filter((link) => link.subjectType === 'project' && link.subjectId === projectId && link.relation === 'contains' && link.targetType === 'collection').map((link) => link.targetId));
+      return { ...current, links: current.links.filter((link) => !(link.subjectType === 'material' && link.subjectId === materialId && ((link.relation === 'belongs_to_project' && link.targetId === projectId) || (link.relation === 'in_collection' && projectCollectionIds.has(link.targetId))))) };
+    });
+    setNotice(text('Documento desvinculado do projeto. O original continua na Biblioteca.', 'Document unlinked from the project. The original remains in the Library.'));
+  };
+
+  const duplicateMaterial = async (material: MaterialRecord) => {
+    if (!snapshot || material.deletedAt || saving) return;
+    const now = new Date().toISOString();
+    const duplicate: MaterialRecord = { ...material, id: createId('material'), title: text('Cópia de ', 'Copy of ') + material.title, tags: [...material.tags], createdAt: now, updatedAt: now, revision: 1, content: JSON.parse(JSON.stringify(material.content)) as MaterialRecord['content'], deletedAt: undefined };
+    const copiedLinks = snapshot.links.filter((link) => link.subjectType === 'material' && link.subjectId === material.id).map((link) => ({ ...link, id: createId('link'), subjectId: duplicate.id, createdAt: now }));
+    try {
+      await commitSnapshot((current) => current ? ({ ...current, materials: [duplicate, ...current.materials], links: [...current.links, ...copiedLinks] }) : snapshot);
+      setNotice(text('Documento duplicado e mantido nas mesmas coleções e projetos.', 'Document duplicated and kept in the same collections and projects.'));
+    } catch { /* commitSnapshot displays the storage error. */ }
   };
 
   const exportEntireWorkspace = async () => {
@@ -974,7 +979,9 @@ export function IntegratedLibraryView({
   const toggleMaterialSelection = (materialId: string) => { setSelectedMaterialIds((current) => current.includes(materialId) ? current.filter((id) => id !== materialId) : [...current, materialId]); };
 
   const openMaterial = (material: MaterialRecord, collectionId?: string) => {
-    if (material.kind === 'song') onOpenSong(material, collectionId);
+    if (material.kind !== 'song') return;
+    const linkedCollectionId = collectionId ?? snapshot?.links.find((link) => link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'in_collection')?.targetId;
+    onOpenSong(material, linkedCollectionId, section);
   };
 
   const sectionButton = (value: LibrarySection, label: string) => (
@@ -1211,7 +1218,12 @@ export function IntegratedLibraryView({
         ? b.name.localeCompare(a.name, language === 'en' ? 'en' : 'pt-BR')
         : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const visibleCollections = (snapshot?.collections ?? [])
-    .filter((collection) => !collection.deletedAt && collection.name.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(collectionSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
+    .filter((collection) => {
+      if (collection.deletedAt) return false;
+      const parentProjectIds = projectLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === collection.id).map((link) => link.subjectId);
+      const parentNames = projectRecords.filter((project) => parentProjectIds.includes(project.id)).map((project) => project.name);
+      return [collection.name, ...parentNames].join(' ').toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(collectionSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR'));
+    })
     .sort((a, b) => sortOrder === 'name-asc'
       ? a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR')
       : sortOrder === 'name-desc'
@@ -1253,7 +1265,7 @@ export function IntegratedLibraryView({
               {selectedProjectCollection ? <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-[var(--studio-accent-text)] hover:underline">{selectedProject.name}</button> : <span className="text-[var(--studio-text)]">{selectedProject.name}</span>}
               {selectedProjectCollection && <><span aria-hidden="true">/</span><span className="text-[var(--studio-text)]">{selectedProjectCollection.name}</span></>}
             </nav>
-            <div className="relative aspect-[16/7] max-w-2xl overflow-hidden rounded-xl border border-[var(--studio-border)]">
+            <div className="relative aspect-square w-full max-w-sm overflow-hidden rounded-xl border border-[var(--studio-border)]">
               <ProjectThumbnail project={selectedProject} />
               <details className="absolute right-3 top-3 z-10">
                 <summary aria-label={text('Personalizar miniatura do projeto', 'Customize project thumbnail')} className="list-none cursor-pointer rounded-lg border border-white/15 bg-black/55 p-2 text-white backdrop-blur"><span className="sr-only">{text('Personalizar miniatura do projeto', 'Customize project thumbnail')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary>
@@ -1450,7 +1462,7 @@ export function IntegratedLibraryView({
                   const kindLabel = project.kind === 'band' ? text('Banda', 'Band') : project.kind === 'show' ? 'Show' : project.kind === 'recording' ? text('Gravação', 'Recording') : project.kind === 'practice' ? text('Ensaio', 'Rehearsal') : text('Projeto', 'Project');
                   return <article key={project.id} className="studio-card flex items-start justify-between gap-2 p-4 hover:border-[var(--studio-accent-border)] transition-colors">
                     <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="min-w-0 flex-1 text-left">
-                      <div className="mb-3 aspect-[16/7] overflow-hidden rounded-lg border border-[var(--studio-border)]"><ProjectThumbnail project={project} /></div>
+                      <div className="mb-3 aspect-square overflow-hidden rounded-lg border border-[var(--studio-border)]"><ProjectThumbnail project={project} /></div>
                       <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pending', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
                     </button>
                     <details className="relative shrink-0"><summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setThumbnailTarget(project.id); thumbnailInputRef.current?.click(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>{typeof project.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}<button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
@@ -1478,7 +1490,7 @@ export function IntegratedLibraryView({
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-48">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--studio-muted)]" />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Buscar por nome, artista ou conteúdo...", "Search by name, artist, or content...")} className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
+                <input aria-label={text('Buscar documentos', 'Search documents')} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Buscar por nome, artista, projeto, coleção ou conteúdo...", "Search by name, artist, project, collection, or content...")} className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
               </div>
               <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as MaterialFilter)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm">
                 <option value="all">{text("Todos os tipos", "All types")}</option>
@@ -1532,7 +1544,7 @@ export function IntegratedLibraryView({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {[...projectRecords].sort((a,b) => Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3).map((project) => (
                     <article key={project.id} className="studio-card overflow-hidden">
-                      <div className="relative aspect-[16/7]">
+                      <div className="relative aspect-square">
                         <ProjectThumbnail project={project} />
                         <details className="absolute right-2 top-2 z-10">
                           <summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg border border-white/15 bg-black/55 p-2 text-white backdrop-blur"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary>
