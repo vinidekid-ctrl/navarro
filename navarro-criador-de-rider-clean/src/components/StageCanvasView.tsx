@@ -1479,7 +1479,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                         isCasa
                           ? isDark
                             ? 'text-teal-400 font-semibold'
-                            : 'text-teal-600 font-semibold'
+                            : 'text-teal-700 font-semibold'
                           : isDark
                           ? 'text-zinc-400'
                           : 'text-slate-600'
@@ -1488,7 +1488,7 @@ export const StageCanvasView: React.FC<StageCanvasViewProps> = ({
                       {isCasa ? (isEnglish ? 'Venue' : 'Casa') : (isEnglish ? 'Artist' : 'Artista')}
                     </span>
                     {eq.quantity > 1 && (
-                      <span className="font-mono font-bold tabular-nums text-amber-400">
+                      <span className={`font-mono font-bold tabular-nums ${isDark ? "text-amber-400" : "text-amber-700"}`}>
                         ×{eq.quantity}
                       </span>
                     )}
