@@ -82,6 +82,12 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await injectAxeIntoIframe();
         await capture('biblioteca', page.locator('body'));
         await auditA11y('biblioteca', viewport.name, frame.locator('body'));
+        const auditProjectName = `Audit ${viewport.name}`;
+        await frame.getByLabel('Nome do projeto').fill(auditProjectName);
+        await frame.getByRole('button', { name: 'Criar projeto' }).click();
+        await frame.getByText(auditProjectName, { exact: true }).first().waitFor({ state: 'visible' });
+        await capture('biblioteca-projeto', frame.locator('body'));
+        await auditA11y('biblioteca-projeto', viewport.name, frame.locator('body'));
 
         await globalNav.getByRole('button', { name: 'Rider Técnico' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'visible' });
