@@ -39,16 +39,17 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     }, null, { timeout: 20000 });
     await frame.locator('#root').waitFor({ state: 'attached', timeout: 15000 });
     const projectForm = frame.locator('#navarro-project-name, #navarro-first-project-name').first();
-    if (!(await projectForm.count())) {
-      const projectsTab = frame.getByRole('button', { name: 'Projetos', exact: true });
-      if (await projectsTab.count()) await projectsTab.first().click();
-    }
-    await projectForm.waitFor({ timeout: 15000 }).catch(async () => {
+    const projectBreadcrumb = frame.getByRole('navigation', { name: 'Caminho atual' });
+    await Promise.race([
+      projectForm.waitFor({ state: 'visible', timeout: 20000 }).catch(() => null),
+      projectBreadcrumb.waitFor({ state: 'visible', timeout: 20000 }).catch(() => null),
+    ]);
+    if (!(await projectForm.isVisible().catch(() => false)) && !(await projectBreadcrumb.isVisible().catch(() => false))) {
       const body = await frame.locator('body').textContent();
-      process.stdout.write(`Library Projects section text: ${body.slice(0, 1800)}\\n`);
+      process.stdout.write(`Library Projects section text: ${(body ?? '').slice(0, 1800)}\\n`);
       await page.screenshot({ path: path.join(artifactsDir, 'navarro-navigation-debug.png'), fullPage: true });
-      throw new Error('The Library Projects section did not expose its project form.');
-    });
+      throw new Error('The Library did not expose either the project list or a selected project.');
+    }
   };
   const createProject = async (name) => {
     await frame.locator('#navarro-project-name, #navarro-first-project-name').first().fill(name);
