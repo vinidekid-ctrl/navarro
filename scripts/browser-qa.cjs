@@ -99,6 +99,18 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await page.locator('#artistName').waitFor({ timeout: 15000 });
     await assert.equal(await page.locator('#artistName').inputValue(), 'Synthetic Artist Alpha');
 
+    // Exercise module-to-module browser history, not only the Rider/Library return path.
+    await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'CifraLab' }).click();
+    await page.locator('.nv-app-shell').waitFor({ state: 'detached', timeout: 15000 });
+    await frame.locator('body').waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Voltar' }).click();
+    await page.locator('.nv-app-shell').waitFor({ timeout: 15000 });
+    await page.locator('[data-testid="nav-card-dados"]').click();
+    assert.equal(await page.locator('#artistName').inputValue(), 'Synthetic Artist Alpha');
+    await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Avançar' }).click();
+    await page.locator('.nv-app-shell').waitFor({ state: 'detached', timeout: 15000 });
+    await frame.locator('body').waitFor({ state: 'visible', timeout: 15000 });
+
     await openProjects();
     await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
     await frame.locator('#navarro-project-name, #navarro-first-project-name').first().waitFor({ timeout: 15000 });
