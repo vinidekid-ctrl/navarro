@@ -168,7 +168,7 @@ function ProjectThumbnail({
   const mark = project.kind === 'show' ? 'S' : project.kind === 'band' ? 'B' : project.kind === 'recording' ? 'R' : project.kind === 'practice' ? 'E' : 'P';
   const offset = (coverVariant * 17) % 46;
   return (
-    <div data-testid="project-thumbnail" data-cover-variant={coverVariant} data-cover-color={palette.background} className={'relative isolate h-full w-full overflow-hidden ' + className} style={{ backgroundColor: palette.background, color: palette.ink }}>
+    <div data-testid="project-thumbnail" data-cover-palette-version="distinct-20" data-cover-variant={coverVariant} data-cover-color={palette.background} className={'relative isolate h-full w-full overflow-hidden ' + className} style={{ backgroundColor: palette.background, color: palette.ink }}>
       {cover ? (
         <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
