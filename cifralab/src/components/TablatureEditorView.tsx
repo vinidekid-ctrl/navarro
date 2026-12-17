@@ -656,7 +656,16 @@ export function TablatureEditorView({
                         <input
                           type="text"
                           value={step.cells[rowIdx] ?? ''}
-                          onFocus={() => setFocusedCell({ stepIdx, rowIdx })}
+                          onFocus={() => {
+                            setFocusedCell({ stepIdx, rowIdx });
+                            if (step.cells[rowIdx]) {
+                              const durationTicks = step.durationTicks?.[rowIdx] ?? gridStepTicks;
+                              const durationDenominator = 64 / durationTicks;
+                              if ([1, 2, 4, 8, 16, 32, 64].includes(durationDenominator)) {
+                                setSelectedDuration(durationDenominator);
+                              }
+                            }
+                          }}
                           onChange={(e) => handleCellChange(stepIdx, rowIdx, e.target.value)}
                           aria-label={`Corda ${label} tempo ${stepIdx + 1}`}
                           placeholder="-"
