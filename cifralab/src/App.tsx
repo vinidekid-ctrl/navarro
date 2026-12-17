@@ -59,6 +59,9 @@ function StudioApp() {
   const notifyGlobalNavigation = () => {
     window.top?.postMessage({ type: 'NAVARRO_OPEN_CIFRALAB', projectId: projectContextId }, window.location.origin);
   };
+  const notifyLibraryNavigation = () => {
+    window.top?.postMessage({ type: 'NAVARRO_OPEN_PROJECTS', projectId: projectContextId }, window.location.origin);
+  };
   const [instrument, setInstrument] = useState<InstrumentType>('guitar');
   const [guitarTuningId, setGuitarTuningId] = useState('guitar-standard');
   const [bassTuningId, setBassTuningId] = useState('bass-4-standard');
@@ -105,7 +108,7 @@ function StudioApp() {
     setSelectedSong(null);
     setSelectedSongCollectionId(null);
     setActiveTab('projects');
-    notifyGlobalNavigation();
+    notifyLibraryNavigation();
   };
 
   const handleCreateSong = (collectionId: string) => {
