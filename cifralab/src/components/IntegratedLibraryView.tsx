@@ -1139,13 +1139,15 @@ export function IntegratedLibraryView({
                     {selectedProjectCollections.map((collection) => {
                       const count = collectionCounts.get(collection.id) ?? 0;
                       return (
-                        <button key={collection.id} type="button" onClick={() => setSelectedProjectCollectionId(collection.id)} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors">
-                          <div className="flex items-center justify-between gap-3">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"><FolderPlus className="w-4 h-4" /></span>
-                            <span className="text-[10px] text-[var(--studio-muted)]">{countLabel(count, 'documento', 'documentos', 'document', 'documents')}</span>
+                        <article key={collection.id} className="studio-card p-4 hover:border-[var(--studio-accent-border)] transition-colors">
+                          <div className="flex items-start justify-between gap-2">
+                            <button type="button" onClick={() => setSelectedProjectCollectionId(collection.id)} className="min-w-0 flex-1 text-left">
+                              <div className="flex items-center justify-between gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"><FolderPlus className="w-4 h-4" /></span><span className="text-[10px] text-[var(--studio-muted)]">{countLabel(count, 'documento', 'documentos', 'document', 'documents')}</span></div>
+                              <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-3 truncate">{collection.name}</h5>
+                            </button>
+                            <details className="relative shrink-0"><summary className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => void moveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                           </div>
-                          <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-3">{collection.name}</h5>
-                        </button>
+                        </article>
                       );
                     })}
                   </div>
