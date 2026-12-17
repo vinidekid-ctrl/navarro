@@ -823,7 +823,7 @@ export function IntegratedLibraryView({
   const sectionButton = (value: LibrarySection, label: string) => (
     <button
       type="button"
-      onClick={() => setSection(value)}
+      onClick={() => { setSection(value); setSelectedMaterialIds([]); setBulkCollectionTarget(''); setBulkProjectTarget(''); }}
       className={`px-3 py-2 text-sm rounded-lg transition-colors ${section === value
         ? 'bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border border-[var(--studio-accent-border)]'
         : 'text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]'}`}
