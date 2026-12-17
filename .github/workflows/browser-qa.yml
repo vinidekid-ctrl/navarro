@@ -51,7 +51,7 @@ jobs:
           node-version: 22
 
       - name: Install Playwright in an isolated temporary directory
-        run: npm install --prefix /tmp/navarro-playwright playwright
+        run: npm install --prefix /tmp/navarro-playwright playwright axe-core
 
       - name: Install Chromium
         run: /tmp/navarro-playwright/node_modules/.bin/playwright install --with-deps chromium
