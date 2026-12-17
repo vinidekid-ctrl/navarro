@@ -59,6 +59,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     const createOrOpen = frame.getByRole('button', { name: /(?:Criar|Abrir) Rider do show/ });
     await createOrOpen.click();
     await page.locator('.nv-app-shell').waitFor({ timeout: 15000 });
+    await page.getByTestId('nav-card-dados').click();
     await page.locator('#artistName').waitFor({ timeout: 15000 });
     await waitForSaved();
   };
@@ -92,6 +93,8 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await page.getByTestId('navarro-history-back').click();
     await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ timeout: 15000 });
     await page.getByTestId('navarro-history-forward').click();
+    await page.getByTestId('nav-card-dados').waitFor({ timeout: 15000 });
+    await page.getByTestId('nav-card-dados').click();
     await page.locator('#artistName').waitFor({ timeout: 15000 });
     await assert.equal(await page.locator('#artistName').inputValue(), 'Synthetic Artist Alpha');
 
