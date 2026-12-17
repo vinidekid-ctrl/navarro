@@ -4,6 +4,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
 
 const baseURL = process.env.BASE_URL || 'http://127.0.0.1:4173/';
 const artifactsDir = path.resolve(process.env.VISUAL_ARTIFACTS_DIR || 'visual-audit');
+const axePath = path.join(path.dirname(process.env.PLAYWRIGHT_MODULE_PATH || require.resolve('playwright')), 'axe-core/axe.min.js');
 const viewports = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'tablet', width: 768, height: 1024 },
@@ -15,6 +16,27 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const results = [];
+  const accessibility = [];
+
+  const auditA11y = async (moduleName, viewportName, target) => {
+    const violations = await target.evaluate(async (element) => {
+      if (!window.axe) throw new Error('axe-core was not injected into this document.');
+      const result = await window.axe.run(element, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      });
+      return result.violations.map((violation) => ({
+        id: violation.id,
+        impact: violation.impact,
+        help: violation.help,
+        nodes: violation.nodes.slice(0, 8).map((node) => ({
+          target: node.target,
+          summary: node.failureSummary,
+        })),
+        totalNodes: violation.nodes.length,
+      }));
+    });
+    accessibility.push({ module: moduleName, viewport: viewportName, violations });
+  };
 
   try {
     for (const viewport of viewports) {
@@ -42,35 +64,44 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
       try {
         await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+        await page.addScriptTag({ path: axePath });
         await page.getByTestId('navarro-global-navigation').waitFor();
         await capture('inicio', page.locator('body'));
+        await auditA11y('inicio', viewport.name, page.locator('body'));
 
         const globalNav = page.getByTestId('navarro-global-navigation');
         await globalNav.getByRole('button', { name: 'Projetos' }).click();
         await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').waitFor({ state: 'visible' });
         await frame.locator('#root').waitFor({ state: 'attached' });
         await frame.locator('main').waitFor({ state: 'visible' });
+        await frame.addScriptTag({ path: axePath });
         await capture('biblioteca', page.locator('body'));
+        await auditA11y('biblioteca', viewport.name, frame.locator('body'));
 
         await globalNav.getByRole('button', { name: 'Rider Técnico' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'visible' });
         await capture('rider', page.locator('.nv-app-shell'));
+        await auditA11y('rider', viewport.name, page.locator('.nv-app-shell'));
         const collapseInspector = page.getByRole('button', { name: 'Recolher inspetor' });
         if (await collapseInspector.isVisible().catch(() => false)) {
           await collapseInspector.click();
           await capture('rider-canvas', page.locator('.nv-app-shell'));
+          await auditA11y('rider-canvas', viewport.name, page.locator('.nv-app-shell'));
         }
 
         await globalNav.getByRole('button', { name: 'CifraLab' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'detached' });
         await frame.locator('.music-document-main').waitFor({ state: 'visible' });
+        await frame.addScriptTag({ path: axePath });
         await capture('cifralab', frame.locator('body'));
+        await auditA11y('cifralab', viewport.name, frame.locator('body'));
         const inspectorToggle = frame.getByRole('button', { name: 'Ajustes' });
         if (await inspectorToggle.isVisible().catch(() => false)) {
           await inspectorToggle.click();
           await frame.locator('#document-key').waitFor({ state: 'visible' });
           await frame.getByRole('dialog', { name: 'Inspetor' }).waitFor({ state: 'visible' });
           await capture('cifralab-inspector', frame.locator('body'));
+          await auditA11y('cifralab-inspector', viewport.name, frame.locator('body'));
           await page.keyboard.press('Escape');
           await frame.getByRole('dialog', { name: 'Inspetor' }).waitFor({ state: 'hidden' });
         }
@@ -85,8 +116,9 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await browser.close();
   }
 
-  fs.writeFileSync(path.join(artifactsDir, 'visual-audit-results.json'), JSON.stringify(results, null, 2));
-  process.stdout.write(JSON.stringify(results, null, 2) + '\\n');
+  const report = { screenshots: results, accessibility };
+  fs.writeFileSync(path.join(artifactsDir, 'visual-audit-results.json'), JSON.stringify(report, null, 2));
+  process.stdout.write(JSON.stringify(report, null, 2) + '\\n');
   if (results.some((result) => result.error)) process.exitCode = 1;
 })().catch((error) => {
   console.error(error);
