@@ -1262,6 +1262,10 @@ export default function App() {
             { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
             window.location.origin,
           );
+          frameWindow.postMessage(
+            { type: 'NAVARRO_RIDER_REFRESH' },
+            window.location.origin,
+          );
         }
         return;
       }
@@ -1317,6 +1321,10 @@ export default function App() {
       if (activeArea === 'projects') {
         frameWindow?.postMessage(
           { type: 'NAVARRO_PROJECT_CONTEXT', projectId: activeProjectId },
+          window.location.origin,
+        );
+        frameWindow?.postMessage(
+          { type: 'NAVARRO_RIDER_REFRESH' },
           window.location.origin,
         );
       }
