@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Eye, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
+import { Eye, ExternalLink, FileDown, FilePlus2, Minus, Music2, Plus, Save, SlidersHorizontal, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { MaterialRecord, WorkspaceSnapshot } from '../../../shared/domain';
 import { migrateCifraLabWorkspace } from '../../../shared/domain';
@@ -23,6 +23,7 @@ type MusicDocumentPayload = {
   key: string;
   timeSignature: string;
   fontSize: number;
+  externalMusicUrl?: string;
 };
 
 interface MusicDocumentEditorProps {
@@ -76,6 +77,7 @@ function readDocument(material: MaterialRecord | null): MusicDocumentPayload {
         key: typeof value.key === 'string' ? value.key : 'C',
         timeSignature: typeof value.timeSignature === 'string' ? value.timeSignature : '4/4',
         fontSize: typeof value.fontSize === 'number' ? Math.min(24, Math.max(9, value.fontSize)) : 13,
+        externalMusicUrl: typeof value.externalMusicUrl === 'string' ? value.externalMusicUrl : '',
       };
     }
   }
@@ -112,6 +114,7 @@ export function MusicDocumentEditor({
   const initial = useMemo(() => readDocument(material), [material?.id]);
   const [title, setTitle] = useState(material?.title ?? '');
   const [artist, setArtist] = useState(material?.artist ?? '');
+  const [externalMusicUrl, setExternalMusicUrl] = useState(initial.externalMusicUrl ?? '');
   const [lyrics, setLyrics] = useState(initial.lyrics);
   const [chords, setChords] = useState<ChordAnchor[]>(initial.chords);
   const [showChordDiagrams, setShowChordDiagrams] = useState(true);
@@ -190,6 +193,7 @@ export function MusicDocumentEditor({
     const payload = readDocument(material);
     setTitle(material?.title ?? '');
     setArtist(material?.artist ?? '');
+    setExternalMusicUrl(payload.externalMusicUrl ?? '');
     setLyrics(payload.lyrics);
     setChords(payload.chords);
     setBlocks(payload.blocks);
@@ -205,7 +209,17 @@ export function MusicDocumentEditor({
 
   const saveDocument = useCallback(async () => {
     const store = storeRef.current;
-    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0)) return;
+    if (!store || !ready || (!lyrics.trim() && !title.trim() && blocks.length === 0 && !externalMusicUrl.trim())) return;
+    if (externalMusicUrl.trim()) {
+      try {
+        const parsedUrl = new URL(externalMusicUrl.trim());
+        if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') throw new Error('Unsupported URL protocol.');
+      } catch {
+        setStatus('error');
+        setError(isEn ? 'Enter a valid music link starting with https:// or http://.' : 'Informe um link válido começando com https:// ou http://.');
+        return;
+      }
+    }
     setStatus('saving');
     setError('');
     try {
@@ -225,7 +239,7 @@ export function MusicDocumentEditor({
           revision: (previous?.revision ?? 0) + 1,
           content: JSON.parse(JSON.stringify({
             format: 'navarro.music-document.v1',
-            payload: { format: 'navarro.music-document.v1', lyrics, chords, blocks, key, timeSignature, fontSize },
+            payload: { format: 'navarro.music-document.v1', lyrics, chords, blocks, key, timeSignature, fontSize, ...(externalMusicUrl.trim() ? { externalMusicUrl: externalMusicUrl.trim() } : {}) },
           })) as MaterialRecord['content'],
         };
         return {
@@ -248,7 +262,7 @@ export function MusicDocumentEditor({
       const containsPortuguese = /[áàâãéêíóôõúüç]|\b(não|nao|possível|possivel|salvar|salvo|documento|música|musica|acorde|tablatura|projeto|pasta|armazenamento|falha)\b/i.test(message);
       setError(isEn && containsPortuguese ? 'Could not save this document.' : message || (isEn ? 'Could not save this document.' : 'Não foi possível salvar este documento.'));
     }
-  }, [ready, lyrics, title, artist, chords, blocks, key, timeSignature, fontSize, isEn]);
+  }, [ready, lyrics, title, artist, externalMusicUrl, chords, blocks, key, timeSignature, fontSize, isEn]);
 
   useEffect(() => {
     if (!ready || !dirty) return;
@@ -838,6 +852,12 @@ export function MusicDocumentEditor({
               <div className="music-inspector-label">{isEn ? 'Document' : 'Documento'}</div>
               <div className="text-sm font-semibold">{title || (isEn ? 'Untitled song' : 'Música sem título')}</div>
               <div className="text-xs text-[var(--studio-muted)] mt-1">{artist || (isEn ? 'No artist' : 'Sem artista')}</div>
+            </section>
+            <section>
+              <label className="music-inspector-label" htmlFor="document-music-url">{isEn ? 'Related music link' : 'Link da música'}</label>
+              <input id="document-music-url" type="url" inputMode="url" value={externalMusicUrl} readOnly={viewMode === 'preview'} onChange={(event) => { setExternalMusicUrl(event.target.value); markDirty(); }} placeholder="https://open.spotify.com/..." className="w-full" />
+              <p className="mt-1 text-[11px] text-[var(--studio-muted)]">{isEn ? 'Paste Spotify, YouTube, Bandcamp or another track link.' : 'Cole um link do Spotify, YouTube, Bandcamp ou outra plataforma.'}</p>
+              {externalMusicUrl.trim() && /^https?:\/\//i.test(externalMusicUrl.trim()) && <a href={externalMusicUrl.trim()} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--studio-accent-text)] hover:underline"><ExternalLink size={13} />{isEn ? 'Open linked track' : 'Abrir música vinculada'}</a>}
             </section>
             <section>
               <label className="music-inspector-label" htmlFor="document-key">{isEn ? 'Key' : 'Tom'}</label>
