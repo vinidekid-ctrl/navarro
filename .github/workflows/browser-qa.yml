@@ -1,6 +1,14 @@
 name: NAVARRO — Browser QA (Playwright)
 
 on:
+  push:
+    branches: [feat/project-rider-storage-and-navigation]
+    paths:
+      - "navarro-criador-de-rider-clean/**"
+      - "cifralab/**"
+      - "shared/**"
+      - "scripts/browser-qa.cjs"
+      - ".github/workflows/browser-qa.yml"
   pull_request:
     branches: [main]
     paths:
