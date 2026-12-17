@@ -236,6 +236,7 @@ export function IntegratedLibraryView({
     setRequestedProjectId(projectId);
     setSelectedProjectId(projectId);
     setSelectedProjectCollectionId(null);
+    if (projectId) setSection('projects');
   }, [projectId]);
 
   useEffect(() => {
