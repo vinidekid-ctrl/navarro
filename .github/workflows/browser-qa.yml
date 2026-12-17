@@ -61,7 +61,7 @@ jobs:
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/navarro-playwright/node_modules/playwright
           BASE_URL: http://127.0.0.1:4173/
-          ARTIFACTS_DIR: ../artifacts
+          ARTIFACTS_DIR: artifacts
         run: node ../scripts/browser-qa.cjs
 
       - name: Upload browser screenshot
@@ -69,5 +69,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: navarro-playwright-browser-qa
-          path: artifacts/
+          path: navarro-criador-de-rider-clean/artifacts/
           if-no-files-found: ignore
