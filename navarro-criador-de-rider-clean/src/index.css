@@ -1,0 +1,451 @@
+@import "tailwindcss";
+
+/* NAVARRO semantic design tokens. Keep product identity separate from status and signal colors. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --nv-bg: #191C1E;
+  --nv-surface-1: #121417;
+  --nv-surface-2: #181B1F;
+  --nv-surface-3: #20242A;
+  --nv-surface-raised: #24292E;
+  --nv-text: #F0EEE8;
+  --nv-text-muted: #A1A1AA;
+  --nv-text-subtle: #717780;
+  --nv-border: rgba(255, 255, 255, 0.10);
+  --nv-border-strong: rgba(255, 255, 255, 0.16);
+  --nv-brand: #C94B45;
+  --nv-brand-hover: #D65A53;
+  --nv-brand-soft: rgba(201, 75, 69, 0.14);
+  --nv-brand-border: rgba(201, 75, 69, 0.42);
+  --nv-success: #34D399;
+  --nv-success-soft: rgba(16, 185, 129, 0.12);
+  --nv-warning: #FBBF24;
+  --nv-danger: #F87171;
+  --nv-focus: rgba(201, 75, 69, 0.55);
+  --nv-scrollbar: rgba(255, 255, 255, 0.14);
+  --nv-scrollbar-hover: rgba(255, 255, 255, 0.24);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --nv-bg: #F2F1EE;
+  --nv-surface-1: #FFFFFF;
+  --nv-surface-2: #F8F7F4;
+  --nv-surface-3: #EEECE7;
+  --nv-surface-raised: #FFFFFF;
+  --nv-text: #202326;
+  --nv-text-muted: #555D65;
+  --nv-text-subtle: #747B82;
+  --nv-border: rgba(32, 35, 38, 0.12);
+  --nv-border-strong: rgba(32, 35, 38, 0.2);
+  --nv-brand: #B83F3A;
+  --nv-brand-hover: #A93632;
+  --nv-brand-soft: rgba(184, 63, 58, 0.09);
+  --nv-brand-border: rgba(184, 63, 58, 0.35);
+  --nv-success: #16845B;
+  --nv-success-soft: rgba(22, 132, 91, 0.09);
+  --nv-warning: #A66A0A;
+  --nv-danger: #B93838;
+  --nv-focus: rgba(184, 63, 58, 0.5);
+  --nv-scrollbar: rgba(32, 35, 38, 0.2);
+  --nv-scrollbar-hover: rgba(32, 35, 38, 0.34);
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background-color: var(--nv-bg);
+    color: var(--nv-text);
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono, .tabular-nums {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Discrete studio scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--nv-scrollbar);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--nv-scrollbar-hover);
+  }
+}
+
+@page {
+  size: A4 landscape;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .a4-scale-wrapper {
+    transform: none !important;
+    width: 297mm !important;
+    height: 210mm !important;
+    margin: 0 !important;
+  }
+
+  .a4-sheet-page {
+    width: 297mm !important;
+    height: 210mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .a4-sheet-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+
+
+/* NAVARRO document identity: restrained watermark on every exported A4 page. */
+.a4-sheet-page {
+  position: relative;
+  isolation: isolate;
+}
+
+.a4-sheet-page::before {
+  content: "NAVARRO";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(25, 28, 30, 0.11);
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 76px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  transform: rotate(-18deg);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.a4-sheet-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+
+/* Shared interface primitives: use these instead of one-off component colors. */
+@layer components {
+  .nv-app-header {
+    background: var(--nv-bg);
+    color: var(--nv-text);
+    border-color: var(--nv-border);
+  }
+  .nv-panel {
+    background: var(--nv-surface-1);
+    color: var(--nv-text);
+    border-color: var(--nv-border);
+  }
+  .nv-panel-raised {
+    background: var(--nv-surface-2);
+    color: var(--nv-text);
+    border-color: var(--nv-border);
+  }
+  .nv-control {
+    background: var(--nv-surface-2);
+    color: var(--nv-text);
+    border: 1px solid var(--nv-border);
+  }
+  .nv-control:focus-visible,
+  .nv-button:focus-visible,
+  .nv-button-primary:focus-visible,
+  .nv-button-secondary:focus-visible {
+    outline: 2px solid var(--nv-focus);
+    outline-offset: 2px;
+  }
+  .nv-button {
+    border: 1px solid var(--nv-border);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .nv-button-primary {
+    background: var(--nv-brand);
+    border-color: var(--nv-brand);
+    color: #FFFFFF;
+  }
+  .nv-button-primary:hover:not(:disabled) {
+    background: var(--nv-brand-hover);
+    border-color: var(--nv-brand-hover);
+  }
+  .nv-button-secondary {
+    background: var(--nv-surface-2);
+    color: var(--nv-text);
+    border-color: var(--nv-border);
+  }
+  .nv-button-secondary:hover:not(:disabled) {
+    background: var(--nv-surface-3);
+    border-color: var(--nv-border-strong);
+  }
+  .nv-eyebrow {
+    color: var(--nv-brand);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}
+
+::selection {
+  background: var(--nv-brand-soft);
+  color: var(--nv-text);
+}
+
+
+/* NAVARRO visual refinement — clearer hierarchy and studio-grade surfaces. */
+@layer components {
+  .nv-app-header {
+    background: var(--nv-surface-1);
+    box-shadow: none;
+  }
+
+  .nv-workbench {
+    background: var(--nv-bg);
+  }
+
+  .nv-toolbar {
+    background: var(--nv-surface-1);
+    box-shadow: none;
+  }
+
+  .nv-toolbar button {
+    border-radius: 0.8rem;
+  }
+
+  .nv-inspector {
+    background: var(--nv-surface-1);
+    box-shadow: none;
+  }
+
+  .nv-inspector-header {
+    background: var(--nv-surface-2);
+    box-shadow: none;
+  }
+
+  .nv-inspector input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .nv-inspector select,
+  .nv-inspector textarea {
+    border-color: rgba(255, 255, 255, 0.12);
+    border-radius: 0.65rem;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .nv-inspector input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+  .nv-inspector select:focus,
+  .nv-inspector textarea:focus {
+    border-color: var(--nv-brand) !important;
+    box-shadow: 0 0 0 3px var(--nv-brand-soft);
+    outline: none;
+  }
+}
+
+
+/* Accessible light-theme bridge for legacy dark utility surfaces. */
+:root[data-theme="light"] {
+  --nv-bg: #F2F1EE;
+  --nv-surface-1: #FFFFFF;
+  --nv-surface-2: #F8F7F4;
+  --nv-surface-3: #EEECE7;
+  --nv-surface-raised: #FFFFFF;
+}
+:root[data-theme="light"] .nv-workbench {
+  background-color: var(--nv-bg);
+  color: var(--nv-text);
+}
+:root[data-theme="light"] [class*="bg-[#121417]"],
+:root[data-theme="light"] [class*="bg-[#171b1e]"],
+:root[data-theme="light"] [class*="bg-[#181B1F]"],
+:root[data-theme="light"] [class*="bg-[#191C1E]"],
+:root[data-theme="light"] [class*="bg-[#20242A]"],
+:root[data-theme="light"] [class*="bg-[#24292e]"] {
+  background-color: var(--nv-surface-1) !important;
+  color: var(--nv-text) !important;
+}
+:root[data-theme="light"] [class*="border-white/10"],
+:root[data-theme="light"] [class*="border-white/15"],
+:root[data-theme="light"] [class*="border-white/20"] {
+  border-color: var(--nv-border) !important;
+}
+:root[data-theme="light"] [class*="text-zinc-100"],
+:root[data-theme="light"] [class*="text-zinc-200"],
+:root[data-theme="light"] [class*="text-zinc-300"] {
+  color: var(--nv-text) !important;
+}
+:root[data-theme="light"] [class*="text-zinc-400"],
+:root[data-theme="light"] [class*="text-zinc-500"] {
+  color: var(--nv-text-muted) !important;
+}
+:root[data-theme="light"] .nv-app-header {
+  background-color: var(--nv-surface-1);
+}
+:root[data-theme="light"] .nv-app-header h1 {
+  color: var(--nv-text) !important;
+}
+:root[data-theme="light"] .nv-panel,
+:root[data-theme="light"] .nv-panel-raised {
+  background-color: var(--nv-surface-1);
+  color: var(--nv-text);
+}
+
+
+/* Additional neutral surfaces used by the canvas and equipment inspectors. */
+:root[data-theme="light"] [class*="bg-[#0b0d0e]"],
+:root[data-theme="light"] [class*="bg-[#0e1012]"],
+:root[data-theme="light"] [class*="bg-[#101215]"],
+:root[data-theme="light"] [class*="bg-[#111316]"],
+:root[data-theme="light"] [class*="bg-[#111416]"],
+:root[data-theme="light"] [class*="bg-[#14171a]"],
+:root[data-theme="light"] [class*="bg-[#14181d]"],
+:root[data-theme="light"] [class*="bg-[#15181c]"],
+:root[data-theme="light"] [class*="bg-[#15191c]"],
+:root[data-theme="light"] [class*="bg-[#15191d]"],
+:root[data-theme="light"] [class*="bg-[#15191e]"],
+:root[data-theme="light"] [class*="bg-[#16191d]"],
+:root[data-theme="light"] [class*="bg-[#171b1f]"],
+:root[data-theme="light"] [class*="bg-[#181b20]"],
+:root[data-theme="light"] [class*="bg-[#181c20]"],
+:root[data-theme="light"] [class*="bg-[#191c20]"],
+:root[data-theme="light"] [class*="bg-[#191d22]"],
+:root[data-theme="light"] [class*="bg-[#1b1f24]"],
+:root[data-theme="light"] [class*="bg-[#1c2026]"],
+:root[data-theme="light"] [class*="bg-[#1e2227]"],
+:root[data-theme="light"] [class*="bg-[#1f242b]"],
+:root[data-theme="light"] [class*="bg-[#202429]"],
+:root[data-theme="light"] [class*="bg-[#22262b]"],
+:root[data-theme="light"] [class*="bg-[#23282e]"],
+:root[data-theme="light"] [class*="bg-[#232830]"],
+:root[data-theme="light"] [class*="bg-[#24282d]"],
+:root[data-theme="light"] [class*="bg-[#242a30]"],
+:root[data-theme="light"] [class*="bg-[#30363d]"],
+:root[data-theme="light"] [class*="bg-[#343c44]"] {
+  background-color: var(--nv-surface-1) !important;
+  color: var(--nv-text) !important;
+}
+:root[data-theme="light"] [class*="border-[#23282e]"],
+:root[data-theme="light"] [class*="border-[#252a30]"],
+:root[data-theme="light"] [class*="border-[#2c3138]"],
+:root[data-theme="light"] [class*="border-[#323842]"] {
+  border-color: var(--nv-border) !important;
+}
+
+
+:root[data-theme="light"] [class*="bg-[#181b1f]"],
+:root[data-theme="light"] [class*="bg-[#191c20]"] {
+  background-color: var(--nv-surface-1) !important;
+  color: var(--nv-text) !important;
+}
+
+
+/* Theme is scoped to the live app shell as well as the document root, so
+   embedded app contexts and the editor canvas resolve the same palette. */
+.nv-app-shell[data-theme="light"] {
+  --nv-bg: #F2F1EE;
+  --nv-surface-1: #FFFFFF;
+  --nv-surface-2: #F8F7F4;
+  --nv-surface-3: #EEECE7;
+  --nv-surface-raised: #FFFFFF;
+  --nv-text: #202326;
+  --nv-text-muted: #555D65;
+  --nv-text-subtle: #747B82;
+  --nv-border: rgba(32, 35, 38, 0.12);
+  --nv-border-strong: rgba(32, 35, 38, 0.2);
+}
+.nv-app-shell[data-theme="light"] .nv-app-header,
+.nv-app-shell[data-theme="light"] .nv-inspector {
+  background: var(--nv-surface-1) !important;
+  color: var(--nv-text) !important;
+  border-color: var(--nv-border) !important;
+}
+.nv-app-shell[data-theme="light"] [class*="bg-[#0b0d0e]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#0e1012]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#101215]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#111316]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#111416]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#121417]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#14171a]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#14181d]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#15181c]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#15191c]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#15191d]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#15191e]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#16191d]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#171b1e]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#171b1f]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#181b1f]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#181b20]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#181c20]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#191c20]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#191d22]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#1b1f24]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#1c2026]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#1e2227]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#1f242b]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#202429]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#20242a]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#22262b]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#23282e]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#232830]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#24282d]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#242a30]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#30363d]"],
+.nv-app-shell[data-theme="light"] [class*="bg-[#343c44]"] {
+  background-color: var(--nv-surface-1) !important;
+  color: var(--nv-text) !important;
+}
+.nv-app-shell[data-theme="light"] [class*="border-white/"] {
+  border-color: var(--nv-border) !important;
+}
+.nv-app-shell[data-theme="light"] [class*="text-zinc-100"],
+.nv-app-shell[data-theme="light"] [class*="text-zinc-200"],
+.nv-app-shell[data-theme="light"] [class*="text-zinc-300"] {
+  color: var(--nv-text) !important;
+}
+.nv-app-shell[data-theme="light"] [class*="text-zinc-400"],
+.nv-app-shell[data-theme="light"] [class*="text-zinc-500"] {
+  color: var(--nv-text-muted) !important;
+}
+.nv-app-shell[data-theme="light"] .nv-app-header h1 {
+  color: var(--nv-text) !important;
+}
+
+
+.nv-app-shell[data-theme="light"] .nv-toolbar {
+  background: var(--nv-surface-1) !important;
+  box-shadow: none !important;
+}
+.nv-app-shell[data-theme="light"] .nv-toolbar button {
+  color: var(--nv-text) !important;
+}

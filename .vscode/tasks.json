@@ -1,0 +1,110 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "NAVARRO: instalar dependências",
+      "type": "shell",
+      "command": "/home/node/.bun/bin/bun",
+      "args": [
+        "install",
+        "--frozen-lockfile"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/navarro-criador-de-rider-clean"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      }
+    },
+    {
+      "label": "NAVARRO: iniciar",
+      "type": "shell",
+      "command": "/home/node/.bun/bin/bun",
+      "args": [
+        "run",
+        "dev"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/navarro-criador-de-rider-clean"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "NAVARRO: testes",
+      "type": "shell",
+      "command": "/home/node/.bun/bin/bun",
+      "args": [
+        "run",
+        "test"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/navarro-criador-de-rider-clean"
+      },
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "NAVARRO: verificar TypeScript",
+      "type": "shell",
+      "command": "/home/node/.bun/bin/bun",
+      "args": [
+        "run",
+        "lint"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/navarro-criador-de-rider-clean"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "NAVARRO: build de produção",
+      "type": "shell",
+      "command": "/home/node/.bun/bin/bun",
+      "args": [
+        "run",
+        "build"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/navarro-criador-de-rider-clean"
+      },
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "CifraLab: iniciar (após importação)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "if [ ! -d cifralab ]; then echo 'A pasta cifralab/ ainda não existe. Importe o módulo antes de iniciar.'; exit 1; fi; cd cifralab && /home/node/.bun/bin/bun install --frozen-lockfile && /home/node/.bun/bin/bun run dev -- --host 0.0.0.0 --port 3001"
+      ],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    }
+  ]
+}

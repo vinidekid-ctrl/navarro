@@ -1,0 +1,13 @@
+# Dependencies
+**/node_modules/
+
+# Build outputs
+**/dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Local editor settings
+.vscode/settings.json

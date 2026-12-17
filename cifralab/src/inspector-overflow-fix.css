@@ -1,0 +1,59 @@
+/* Keep Inspector tool cards readable inside the narrow docked column. */
+.music-inspector-tool-content,
+.music-inspector-tool-content * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.music-inspector-tool-content .studio-card {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.music-inspector-tool-content [class~="sm:grid-cols-2"],
+.music-inspector-tool-content [class~="xl:grid-cols-3"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.music-inspector-tool-content [class~="flex"][class~="items-start"][class~="justify-between"],
+.music-inspector-tool-content [class~="flex"][class~="items-center"][class~="justify-between"] {
+  flex-wrap: wrap;
+}
+
+.music-inspector-tool-content svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  flex-shrink: 1;
+}
+
+.music-inspector-tool-content p,
+.music-inspector-tool-content h4,
+.music-inspector-tool-content span {
+  overflow-wrap: anywhere;
+}
+
+.music-inspector-tool-content button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.music-inspector-tool-content section[aria-label] [class~="items-center"][class~="gap-1"] button:last-child {
+  display: none;
+}
+
+.music-inspector-tool-content section[aria-label] [class~="items-center"][class~="gap-1"] button:first-child {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.music-inspector-tool-content [class~="flex"][class~="items-center"][class~="gap-1.5"][class~="pt-1"] {
+  flex-wrap: wrap;
+}
+
+.music-inspector-tool-content [class~="flex"][class~="items-center"][class~="gap-1.5"][class~="pt-1"] button {
+  flex: 1 1 110px;
+  min-width: 0;
+  text-align: center;
+  justify-content: center;
+}

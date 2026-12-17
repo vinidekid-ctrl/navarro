@@ -1,0 +1,1108 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Download,
+  ChevronLeft,
+  FolderPlus,
+  Grid2X2,
+  List,
+  Music2,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type {
+  CollectionRecord,
+  MaterialRecord,
+  ProjectKind,
+  ProjectRecord,
+  TrashEntry,
+  WorkspaceLink,
+  WorkspaceSnapshot,
+} from '../../../shared/domain/index';
+import {
+  migrateCifraLabWorkspace,
+  migrateRiderState,
+} from '../../../shared/domain/index';
+import {
+  IndexedDbWorkspaceStore,
+  LEGACY_CIFRALAB_STORAGE_KEY,
+  LEGACY_RIDER_STORAGE_KEY,
+  getProjectRiderStorageKey,
+  type LegacyStorageLike,
+} from '../../../shared/storage/indexedDbWorkspaceStore';
+import type {
+  ProjectFolder,
+  SavedChord,
+  SavedTablature,
+} from '../types/music';
+import type { LanguageCode } from '../i18n/translations';
+
+type LibrarySection = 'overview' | 'all' | 'collections' | 'projects' | 'trash';
+type MaterialFilter = 'all' | 'song' | 'chord' | 'tablature' | 'note' | 'document' | 'rider' | 'other';
+
+interface IntegratedLibraryViewProps {
+  language: LanguageCode;
+  folders: ProjectFolder[];
+  chords: SavedChord[];
+  tablatures: SavedTablature[];
+  onOpenSong: (song: MaterialRecord, collectionId?: string) => void;
+  onCreateSong: (collectionId: string) => void;
+  onOpenRider: (projectId: string) => void;
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  song: 'Música',
+  chord: 'Acorde',
+  tablature: 'Tablatura',
+  note: 'Nota',
+  document: 'Documento',
+  repertoire: 'Repertório',
+  formation: 'Formação',
+  presentation: 'Apresentação',
+  rider: 'Rider técnico',
+  'equipment-set': 'Equipamentos',
+  other: 'Outro',
+};
+
+const TYPE_LABELS_EN: Record<string, string> = {
+  song: 'Song', chord: 'Chord', tablature: 'Tablature', note: 'Note',
+  document: 'Document', repertoire: 'Setlist', formation: 'Lineup',
+  presentation: 'Presentation', rider: 'Technical rider',
+  'equipment-set': 'Equipment', other: 'Other',
+};
+
+const createId = (prefix: string): string => {
+  const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+  return `${prefix}_${random}`;
+};
+
+const formatDate = (value: string, language: LanguageCode): string =>
+  new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
+
+function mergeSnapshot(
+  current: WorkspaceSnapshot,
+  incoming: WorkspaceSnapshot,
+  riderMaterial?: MaterialRecord,
+  projectId?: string,
+): WorkspaceSnapshot {
+  const materials = new Map(current.materials.map((item) => [item.id, item]));
+  for (const item of incoming.materials) {
+    const previous = materials.get(item.id);
+    if (!previous || Date.parse(item.updatedAt) >= Date.parse(previous.updatedAt)) {
+      materials.set(item.id, item);
+    }
+  }
+  if (riderMaterial) {
+    const previous = materials.get(riderMaterial.id);
+    if (!previous || JSON.stringify(previous.content) !== JSON.stringify(riderMaterial.content)) {
+      materials.set(riderMaterial.id, riderMaterial);
+    }
+  }
+
+  const collections = new Map(current.collections.map((item) => [item.id, item]));
+  for (const item of incoming.collections) {
+    const previous = collections.get(item.id);
+    if (!previous || Date.parse(item.updatedAt) >= Date.parse(previous.updatedAt)) {
+      collections.set(item.id, {
+        ...item,
+        createdAt: previous?.createdAt ?? item.createdAt,
+      });
+    }
+  }
+
+  const links = new Map(current.links.map((item) => [item.id, item]));
+  for (const item of incoming.links) links.set(item.id, item);
+  if (riderMaterial && projectId) {
+    const hasProjectLink = [...links.values()].some((link) =>
+      link.subjectType === 'material' &&
+      link.subjectId === riderMaterial.id &&
+      link.relation === 'belongs_to_project' &&
+      link.targetId === projectId,
+    );
+    if (!hasProjectLink) {
+      const now = new Date().toISOString();
+      links.set(`project-rider-${projectId}`, {
+        id: `project-rider-${projectId}`,
+        subjectType: 'material',
+        subjectId: riderMaterial.id,
+        relation: 'belongs_to_project',
+        targetType: 'project',
+        targetId: projectId,
+        createdAt: now,
+      });
+    }
+  }
+
+  return {
+    ...current,
+    workspace: current.workspace,
+    materials: [...materials.values()],
+    collections: [...collections.values()],
+    links: [...links.values()],
+  };
+}
+
+export function IntegratedLibraryView({
+  language,
+  folders,
+  chords,
+  tablatures,
+  onOpenSong,
+  onCreateSong,
+  onOpenRider,
+}: IntegratedLibraryViewProps) {
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const text = (pt: string, en: string) => languageRef.current === 'en' ? en : pt;
+  const errorMessage = (cause: unknown, pt: string, en: string) => {
+    const message = cause instanceof Error ? cause.message.trim() : '';
+    if (!message) return text(pt, en);
+    const containsPortuguese = /[áàâãéêíóôõúüç]|\b(não|nao|possível|possivel|salvar|salvo|criar|excluir|remover|biblioteca|música|musica|acorde|tablatura|projeto|pasta|armazenamento|importação|importacao|exportação|exportacao|carregar|falha)\b/i.test(message);
+    return languageRef.current === 'en' && containsPortuguese ? en : message;
+  };
+  const countLabel = (count: number, ptSingular: string, ptPlural: string, enSingular: string, enPlural: string) => {
+    const locale = languageRef.current === 'en' ? 'en-US' : 'pt-BR';
+    const singular = new Intl.PluralRules(locale).select(count) === 'one';
+    return `${new Intl.NumberFormat(locale).format(count)} ${languageRef.current === 'en' ? (singular ? enSingular : enPlural) : (singular ? ptSingular : ptPlural)}`;
+  };
+  const typeLabels = language === 'en' ? TYPE_LABELS_EN : TYPE_LABELS;
+  const storeRef = useRef<IndexedDbWorkspaceStore | null>(null);
+  const snapshotRef = useRef<WorkspaceSnapshot | null>(null);
+  const hasLoadedRef = useRef(false);
+  const pendingWritesRef = useRef(0);
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<WorkspaceSnapshot | null>(null);
+  const [section, setSection] = useState<LibrarySection>('projects');
+  const [requestedProjectId, setRequestedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
+  const [selectedProjectCollectionId, setSelectedProjectCollectionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleProjectContext = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object' || data.type !== 'NAVARRO_PROJECT_CONTEXT') return;
+      const projectId = typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : null;
+      setRequestedProjectId(projectId);
+      setSelectedProjectId(projectId);
+      setSelectedProjectCollectionId(null);
+    };
+    window.addEventListener('message', handleProjectContext);
+    return () => window.removeEventListener('message', handleProjectContext);
+  }, []);
+  const [newProjectCollectionName, setNewProjectCollectionName] = useState('');
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<MaterialFilter>('all');
+  const [collectionFilter, setCollectionFilter] = useState('all');
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectKind, setNewProjectKind] = useState<ProjectKind>('show');
+  const [projectFilter, setProjectFilter] = useState('all');
+  const [exporting, setExporting] = useState(false);
+
+  const commitSnapshot = useCallback(async (
+    update: WorkspaceSnapshot | ((current: WorkspaceSnapshot | null) => WorkspaceSnapshot),
+  ) => {
+    const store = storeRef.current;
+    if (!store) throw new Error(text('O armazenamento local ainda não está pronto.', 'Local storage is not ready yet.'));
+    pendingWritesRef.current += 1;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await store.updateSnapshot((current) =>
+        typeof update === 'function' ? update(current) : update,
+      );
+      snapshotRef.current = saved;
+      setSnapshot(saved);
+    } catch (cause) {
+      setError(errorMessage(cause, 'Não foi possível salvar a Biblioteca.', 'Unable to save the library.'));
+      throw cause;
+    } finally {
+      pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+      if (pendingWritesRef.current === 0) setSaving(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const store = new IndexedDbWorkspaceStore();
+    storeRef.current = store;
+    void store.load()
+      .then((loaded) => {
+        if (cancelled) return;
+        snapshotRef.current = loaded;
+        setSnapshot(loaded);
+        hasLoadedRef.current = true;
+        setWorkspaceLoaded(true);
+      })
+      .catch((cause) => {
+        if (!cancelled) setError(errorMessage(cause, 'Não foi possível abrir a Biblioteca local.', 'Unable to open the local library.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      void store.close();
+    };
+  }, []);
+
+  // Keep the new global library up to date with records created by the existing CifraLab editors.
+  // Removed legacy records are retained; deletion is managed through the recoverable trash.
+  useEffect(() => {
+    if (!workspaceLoaded || !hasLoadedRef.current || !snapshotRef.current || !storeRef.current) return;
+    const current = snapshotRef.current;
+    const incoming = migrateCifraLabWorkspace({ folders, chords, tablatures }, {
+      workspaceId: current.workspace.id,
+      // Missing legacy timestamps must fall back to a stable value, not "now"
+      // on every render, otherwise the importer continuously rewrites records.
+      now: current.workspace.createdAt,
+    });
+
+    let riderMaterial: MaterialRecord | undefined;
+    try {
+      const riderStorageKey = requestedProjectId
+        ? getProjectRiderStorageKey(requestedProjectId)
+        : LEGACY_RIDER_STORAGE_KEY;
+      const riderRaw = globalThis.localStorage?.getItem(riderStorageKey);
+      if (riderRaw) {
+        const parsed: unknown = JSON.parse(riderRaw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+          'showDetails' in parsed && 'equipments' in parsed && Array.isArray(parsed.equipments)) {
+          riderMaterial = migrateRiderState(parsed as Record<string, unknown>, {
+            ...(requestedProjectId ? { id: `rider-project-${requestedProjectId}` } : {}),
+          });
+        }
+      }
+    } catch {
+      // Keep the last known Rider material; malformed data is never overwritten.
+    }
+
+    const projectLinkTarget = requestedProjectId && current.projects.some((project) => project.id === requestedProjectId)
+      ? requestedProjectId
+      : undefined;
+    void commitSnapshot((latest) => {
+      if (!latest) return current;
+      const merged = mergeSnapshot(latest, incoming, riderMaterial, projectLinkTarget);
+      if (JSON.stringify(merged) === JSON.stringify(latest)) return latest;
+      return {
+        ...merged,
+        workspace: { ...latest.workspace, updatedAt: new Date().toISOString() },
+      };
+    }).catch(() => undefined);
+  }, [folders, chords, tablatures, workspaceLoaded, requestedProjectId, commitSnapshot]);
+
+  const prepareImport = async () => {
+    const store = storeRef.current;
+    if (!store) return;
+    setError(null);
+    try {
+      const injectedStorage: LegacyStorageLike = {
+        getItem(key) {
+          if (key === LEGACY_CIFRALAB_STORAGE_KEY) {
+            return JSON.stringify({ folders, chords, tablatures });
+          }
+          try {
+            return globalThis.localStorage?.getItem(key) ?? null;
+          } catch {
+            return null;
+          }
+        },
+      };
+      const result = await store.previewLegacyBrowserStorage(injectedStorage);
+      if (result.snapshot) setPreview(result.snapshot);
+      else {
+        const empty = migrateCifraLabWorkspace({ folders: [], chords: [], tablatures: [] });
+        setPreview(empty);
+      }
+    } catch (cause) {
+      setError(errorMessage(cause, 'Não foi possível preparar a importação.', 'Unable to prepare the import.'));
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!preview) return;
+    try {
+      await commitSnapshot(preview);
+      setPreview(null);
+      setSection('overview');
+    } catch {
+      // Error is shown by commitSnapshot.
+    }
+  };
+
+  const activeMaterials = useMemo(
+    () => (snapshot?.materials ?? []).filter((item) => !item.deletedAt && item.kind !== 'chord' && item.kind !== 'tablature'),
+    [snapshot],
+  );
+  const trashEntries = snapshot?.trash ?? [];
+  const visibleMaterials = useMemo(() => {
+    let result = section === 'trash'
+      ? trashEntries.flatMap((entry) => {
+          if (entry.entityType !== 'material') return [];
+          const item = snapshot?.materials.find((material) => material.id === entry.entityId);
+          return item ? [item] : [];
+        })
+      : activeMaterials;
+
+    if (typeFilter !== 'all') result = result.filter((item) => item.kind === typeFilter);
+    if (projectFilter !== 'all') {
+      const ids = new Set((snapshot?.links ?? [])
+        .filter((link) => link.relation === 'belongs_to_project' && link.targetId === projectFilter)
+        .map((link) => link.subjectId));
+      result = result.filter((item) => ids.has(item.id));
+    }
+    if (collectionFilter !== 'all') {
+      const ids = new Set((snapshot?.links ?? [])
+        .filter((link) => link.relation === 'in_collection' && link.targetId === collectionFilter)
+        .map((link) => link.subjectId));
+      result = result.filter((item) => ids.has(item.id));
+    }
+    const query = search.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+    if (query) {
+      result = result.filter((item) => {
+        const haystack = [
+          item.title,
+          item.artist ?? '',
+          item.description ?? '',
+          ...item.tags,
+          JSON.stringify(item.content),
+        ].join(' ').toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR');
+        return haystack.includes(query);
+      });
+    }
+    return [...result].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }, [activeMaterials, collectionFilter, projectFilter, search, section, snapshot, trashEntries, typeFilter]);
+
+  const collectionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const link of snapshot?.links ?? []) {
+      if (link.relation === 'in_collection') counts.set(link.targetId, (counts.get(link.targetId) ?? 0) + 1);
+    }
+    return counts;
+  }, [snapshot]);
+
+  const selectedProject = snapshot?.projects.find((project) => project.id === selectedProjectId) ?? null;
+  const selectedProjectCollections = snapshot && selectedProject
+    ? snapshot.collections.filter((collection) => snapshot.links.some((link) =>
+      link.subjectType === 'project' &&
+      link.subjectId === selectedProject.id &&
+      link.relation === 'contains' &&
+      link.targetType === 'collection' &&
+      link.targetId === collection.id,
+    ))
+    : [];
+  const selectedProjectRiders = snapshot && selectedProject
+    ? snapshot.materials.filter((material) => material.kind === 'rider' && snapshot.links.some((link) =>
+      link.subjectType === 'material' &&
+      link.subjectId === material.id &&
+      link.relation === 'belongs_to_project' &&
+      link.targetId === selectedProject.id,
+    ))
+    : [];
+  const selectedProjectCollection = selectedProjectCollections.find((collection) => collection.id === selectedProjectCollectionId) ?? null;
+  const selectedCollectionMaterials = snapshot && selectedProjectCollection
+    ? snapshot.materials.filter((material) => !material.deletedAt && material.kind !== 'chord' && material.kind !== 'tablature' && snapshot.links.some((link) =>
+      link.subjectType === 'material' &&
+      link.subjectId === material.id &&
+      link.relation === 'in_collection' &&
+      link.targetId === selectedProjectCollection.id,
+    ))
+    : [];
+
+  const createCollection = async () => {
+    if (!snapshot || !newCollectionName.trim()) return;
+    const now = new Date().toISOString();
+    const collection: CollectionRecord = {
+      id: createId('collection'),
+      name: newCollectionName.trim(),
+      description: '',
+      owner: { kind: 'local', id: 'local' },
+      createdAt: now,
+      updatedAt: now,
+    };
+    await commitSnapshot((current) => {
+      const base = current ?? snapshot;
+      return { ...base, collections: [...base.collections, collection] };
+    });
+    setNewCollectionName('');
+  };
+
+  const createProject = async () => {
+    const name = newProjectName.trim();
+    if (!name || saving) return;
+    const now = new Date().toISOString();
+    const project: ProjectRecord = {
+      id: createId('project'),
+      name,
+      description: '',
+      kind: newProjectKind,
+      owner: { kind: 'local', id: 'local' },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const emptyWorkspace = migrateCifraLabWorkspace(
+      { folders: [], chords: [], tablatures: [] },
+      { now },
+    );
+    try {
+      await commitSnapshot((current) => {
+        const base = current ?? snapshot ?? emptyWorkspace;
+        return {
+          ...base,
+          workspace: { ...base.workspace, updatedAt: now },
+          projects: [...base.projects, project],
+        };
+      });
+    } catch {
+      return;
+    }
+    setNewProjectName('');
+    setSelectedProjectId(project.id);
+    setSelectedProjectCollectionId(null);
+    setSection('projects');
+    globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin);
+  };
+
+  const createProjectCollection = async (projectId: string) => {
+    if (!snapshot || !newProjectCollectionName.trim()) return;
+    const now = new Date().toISOString();
+    const collection: CollectionRecord = {
+      id: createId('collection'),
+      name: newProjectCollectionName.trim(),
+      description: '',
+      owner: { kind: 'local', id: 'local' },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const link: WorkspaceLink = {
+      id: createId('link'),
+      subjectType: 'project',
+      subjectId: projectId,
+      relation: 'contains',
+      targetType: 'collection',
+      targetId: collection.id,
+      createdAt: now,
+    };
+    await commitSnapshot((current) => {
+      const base = current ?? snapshot;
+      return {
+        ...base,
+        collections: [...base.collections, collection],
+        links: [...base.links, link],
+      };
+    });
+    setNewProjectCollectionName('');
+    setSelectedProjectCollectionId(collection.id);
+  };
+
+  const addToProject = async (materialId: string, projectId: string) => {
+    if (!snapshot || !projectId || projectId === 'all') return;
+    const link: WorkspaceLink = {
+      id: createId('link'),
+      subjectType: 'material',
+      subjectId: materialId,
+      relation: 'belongs_to_project',
+      targetType: 'project',
+      targetId: projectId,
+      createdAt: new Date().toISOString(),
+    };
+    await commitSnapshot((current) => {
+      if (!current) return snapshot;
+      const exists = current.links.some((item) =>
+        item.subjectType === 'material' && item.subjectId === materialId &&
+        item.relation === 'belongs_to_project' && item.targetId === projectId,
+      );
+      return exists ? current : { ...current, links: [...current.links, link] };
+    });
+  };
+
+  const removeFromProject = async (materialId: string, projectId: string) => {
+    if (!snapshot) return;
+    await commitSnapshot((current) => current ? ({
+      ...current,
+      links: current.links.filter((link) =>
+        !(link.subjectType === 'material' && link.subjectId === materialId &&
+          link.relation === 'belongs_to_project' && link.targetId === projectId),
+      ),
+    }) : snapshot);
+  };
+
+  const exportEntireWorkspace = async () => {
+    const store = storeRef.current;
+    if (!store) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const serialized = await store.exportBackup('0.0.0');
+      const blob = new Blob([serialized], { type: 'application/vnd.navarro.workspace+json' });
+      const url = globalThis.URL.createObjectURL(blob);
+      const anchor = globalThis.document.createElement('a');
+      anchor.href = url;
+      anchor.download = `navarro-biblioteca-${new Date().toISOString().slice(0, 10)}.navarro.json`;
+      anchor.click();
+      globalThis.URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(errorMessage(cause, 'Não foi possível exportar a Biblioteca.', 'Unable to export the library.'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const addToCollection = async (materialId: string, collectionId: string) => {
+    if (!snapshot || !collectionId || collectionId === 'all') return;
+    const link: WorkspaceLink = {
+      id: createId('link'),
+      subjectType: 'material',
+      subjectId: materialId,
+      relation: 'in_collection',
+      targetType: 'collection',
+      targetId: collectionId,
+      createdAt: new Date().toISOString(),
+    };
+    await commitSnapshot((current) => {
+      if (!current) return snapshot;
+      const exists = current.links.some((item) =>
+        item.subjectType === 'material' && item.subjectId === materialId &&
+        item.relation === 'in_collection' && item.targetId === collectionId,
+      );
+      return exists ? current : { ...current, links: [...current.links, link] };
+    });
+  };
+
+  const removeFromCollection = async (materialId: string, collectionId: string) => {
+    if (!snapshot) return;
+    await commitSnapshot((current) => current ? ({
+      ...current,
+      links: current.links.filter((link) =>
+        !(link.subjectType === 'material' && link.subjectId === materialId &&
+          link.relation === 'in_collection' && link.targetId === collectionId),
+      ),
+    }) : snapshot);
+  };
+
+  const moveToTrash = async (material: MaterialRecord) => {
+    if (!snapshot) return;
+    const now = new Date().toISOString();
+    await commitSnapshot((current) => {
+      if (!current || current.trash.some((entry) => entry.entityType === 'material' && entry.entityId === material.id)) {
+        return current ?? snapshot;
+      }
+      const previousLinks = current.links.filter((link) =>
+        link.subjectType === 'material' && link.subjectId === material.id,
+      );
+      const entry: TrashEntry = {
+        id: createId('trash'),
+        entityType: 'material',
+        entityId: material.id,
+        deletedAt: now,
+        previousLinks,
+      };
+      return {
+        ...current,
+        materials: current.materials.map((item) => item.id === material.id ? { ...item, deletedAt: now } : item),
+        links: current.links.filter((link) => !previousLinks.some((previous) => previous.id === link.id)),
+        trash: [...current.trash, entry],
+      };
+    });
+  };
+
+  const restoreFromTrash = async (material: MaterialRecord) => {
+    if (!snapshot) return;
+    await commitSnapshot((current) => {
+      if (!current) return snapshot;
+      const entry = current.trash.find((item) => item.entityType === 'material' && item.entityId === material.id);
+      if (!entry) return current;
+      return {
+        ...current,
+        materials: current.materials.map((item) => item.id === material.id ? { ...item, deletedAt: undefined } : item),
+        links: [...current.links, ...entry.previousLinks],
+        trash: current.trash.filter((item) => item.id !== entry.id),
+      };
+    });
+  };
+
+  const permanentlyDelete = async (material: MaterialRecord) => {
+    if (!snapshot || !globalThis.confirm(text(`Excluir definitivamente "${material.title}"? Esta ação não poderá ser desfeita.`, `Permanently delete "${material.title}"? This can't be undone.`))) return;
+    await commitSnapshot((current) => current ? ({
+      ...current,
+      materials: current.materials.filter((item) => item.id !== material.id),
+      links: current.links.filter((link) => link.subjectId !== material.id && link.targetId !== material.id),
+      trash: current.trash.filter((entry) => !(entry.entityType === 'material' && entry.entityId === material.id)),
+    }) : snapshot);
+  };
+
+  const openMaterial = (material: MaterialRecord, collectionId?: string) => {
+    if (material.kind === 'song') onOpenSong(material, collectionId);
+  };
+
+  const sectionButton = (value: LibrarySection, label: string) => (
+    <button
+      type="button"
+      onClick={() => setSection(value)}
+      className={`px-3 py-2 text-sm rounded-lg transition-colors ${section === value
+        ? 'bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border border-[var(--studio-accent-border)]'
+        : 'text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]'}`}
+    >
+      {label}
+    </button>
+  );
+
+  if (loading) {
+    return <div className="studio-card p-10 text-center text-sm text-[var(--studio-muted)]">{text('Abrindo Biblioteca...', 'Opening library...')}</div>;
+  }
+
+  if (!snapshot && !preview) {
+    return (
+      <section className="mx-auto max-w-3xl space-y-5">
+        <header className="space-y-2">
+          <h2 className="text-xl font-semibold text-[var(--studio-text)]">{text('Sua Biblioteca', 'Library')}</h2>
+          <p className="max-w-2xl text-sm leading-6 text-[var(--studio-muted)]">
+            {text('Comece criando um projeto. Depois, você poderá reunir músicas, documentos CifraLab e um Rider Técnico no mesmo espaço.', 'Start by creating a project. You can then bring songs, CifraLab documents, and a technical rider together in one place.')}
+          </p>
+        </header>
+
+        <form
+          className="studio-card space-y-4 p-4 sm:p-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createProject();
+          }}
+        >
+          <div className="space-y-1.5">
+            <label htmlFor="navarro-first-project-name" className="block text-sm font-medium text-[var(--studio-text)]">
+              {text('Nome do projeto', 'Project name')}
+            </label>
+            <input
+              id="navarro-first-project-name"
+              value={newProjectName}
+              onChange={(event) => setNewProjectName(event.target.value)}
+              placeholder={text("Ex.: Turnê de verão", "e.g. Summer tour")}
+              required
+              aria-describedby="navarro-first-project-help"
+              className="min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 py-2 text-sm text-[var(--studio-text)]"
+            />
+            <p id="navarro-first-project-help" className="text-xs leading-5 text-[var(--studio-muted)]">
+              {text('Você pode adicionar músicas, coleções e o Rider depois.', 'You can add songs, collections, and a rider later.')}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="space-y-1.5">
+              <label htmlFor="navarro-first-project-kind" className="block text-sm font-medium text-[var(--studio-text)]">
+                {text('Tipo de projeto', 'Project type')}
+              </label>
+              <select
+                id="navarro-first-project-kind"
+                value={newProjectKind}
+                onChange={(event) => setNewProjectKind(event.target.value as ProjectKind)}
+                className="min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 py-2 text-sm text-[var(--studio-text)]"
+              >
+                <option value="show">Show</option>
+                <option value="band">{text("Banda", "Band")}</option>
+                <option value="recording">{text("Gravação", "Recording")}</option>
+                <option value="practice">{text("Ensaio", "Rehearsal")}</option>
+                <option value="other">{text("Outro", "Other")}</option>
+              </select>
+            </div>
+            <button type="submit" disabled={saving} className="studio-btn-accent inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50 sm:w-auto">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {saving ? text('Criando...', 'Creating...') : text('Criar projeto', 'Create project')}
+            </button>
+          </div>
+        </form>
+
+        <div className="flex flex-col gap-2 border-t border-[var(--studio-border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--studio-muted)]">{text('Já tem materiais guardados neste dispositivo?', 'Already have materials saved on this device?')}</p>
+          <button type="button" onClick={() => void prepareImport()} className="inline-flex min-h-10 items-center gap-2 self-start text-sm font-medium text-[var(--studio-accent)] underline decoration-[var(--studio-accent-border)] underline-offset-4 hover:text-[var(--studio-text)]">
+            <FolderPlus className="h-4 w-4" aria-hidden="true" />
+            {text('Importar materiais existentes', 'Import existing materials')}
+          </button>
+        </div>
+
+        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      </section>
+    );
+  }
+
+  if (preview) {
+    return (
+      <section className="studio-card p-6 sm:p-8 max-w-3xl mx-auto">
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">{text('Revisão antes de importar', 'Review before import')}</p>
+            <h2 className="text-xl font-semibold text-[var(--studio-text)] mt-1">{text('O que entrará na Biblioteca', 'What will be added to the library')}</h2>
+          </div>
+          <button type="button" onClick={() => setPreview(null)} aria-label={text("Cancelar importação", "Cancel import")} className="p-2 rounded-lg hover:bg-[var(--studio-subtle)]">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
+          <div className="rounded-xl border border-[var(--studio-border)] p-4"><p className="text-2xl font-semibold">{preview.materials.length}</p><p className="text-xs text-[var(--studio-muted)]">{text('Materiais', 'Items')}</p></div>
+          <div className="rounded-xl border border-[var(--studio-border)] p-4"><p className="text-2xl font-semibold">{preview.collections.length}</p><p className="text-xs text-[var(--studio-muted)]">{text('Coleções', 'Collections')}</p></div>
+          <div className="rounded-xl border border-[var(--studio-border)] p-4"><p className="text-2xl font-semibold">{preview.materials.filter((item) => item.kind === 'rider').length}</p><p className="text-xs text-[var(--studio-muted)]">Riders</p></div>
+        </div>
+        <ul className="space-y-2 mb-6 max-h-64 overflow-y-auto">
+          {preview.materials.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-3 text-sm border-b border-[var(--studio-border)] pb-2">
+              <span className="truncate text-[var(--studio-text)]">{item.title}</span>
+              <span className="text-xs text-[var(--studio-muted)] shrink-0">{typeLabels[item.kind] ?? text('Material', 'Item')}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs leading-5 text-[var(--studio-muted)] mb-5">
+          {text('A importação cria uma cópia na Biblioteca local. Os dados originais do CifraLab e do Rider serão mantidos. A mesma música ou material não será duplicado quando for atualizado.', 'Importing creates a copy in the local library. Original CifraLab and Rider data will be kept. The same song or item will not be duplicated when it is updated.')}
+        </p>
+        {error && <p role="alert" className="text-sm text-red-500 mb-3">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void confirmImport()} disabled={saving} className="px-4 py-2.5 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm font-medium disabled:opacity-50">
+            {saving ? text('Importando...', 'Importing...') : text('Confirmar importação', 'Confirm import')}
+          </button>
+          <button type="button" onClick={() => setPreview(null)} className="px-4 py-2.5 rounded-lg border border-[var(--studio-border)] text-sm">{text('Voltar', 'Back')}</button>
+        </div>
+      </section>
+    );
+  }
+
+  const collectionName = (id: string) => snapshot?.collections.find((item) => item.id === id)?.name ?? text('Coleção', 'Collection');
+  const renderMaterial = (material: MaterialRecord) => {
+    const itemLinks = snapshot?.links.filter((link) =>
+      link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'in_collection',
+    ) ?? [];
+    const projectLinks = snapshot?.links.filter((link) =>
+      link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'belongs_to_project',
+    ) ?? [];
+    const inTrash = Boolean(material.deletedAt);
+    return (
+      <article key={material.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 min-w-0">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
+            <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
+            {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+          </div>
+          <span className="text-[10px] text-[var(--studio-muted)] shrink-0">{formatDate(material.updatedAt, language)}</span>
+        </div>
+        {(itemLinks.length > 0 || projectLinks.length > 0) && (
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {itemLinks.map((link) => (
+              <span key={link.id} className="inline-flex items-center gap-1 rounded-full bg-[var(--studio-subtle)] px-2 py-1 text-[10px] text-[var(--studio-muted)]">
+                {collectionName(link.targetId)}
+                {!inTrash && <button type="button" onClick={() => void removeFromCollection(material.id, link.targetId)} aria-label={text(`Remover de ${collectionName(link.targetId)}`, `Remove from ${collectionName(link.targetId)}`)}><X className="w-3 h-3" /></button>}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2 mt-4">
+          {inTrash ? (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void restoreFromTrash(material)} className="inline-flex items-center gap-1 text-xs text-[var(--studio-accent)]"><RotateCcw className="w-3.5 h-3.5" /> {text('Restaurar', 'Restore')}</button>
+              <button type="button" onClick={() => void permanentlyDelete(material)} className="inline-flex items-center gap-1 text-xs text-red-500"><Trash2 className="w-3.5 h-3.5" /> {text('Excluir definitivamente', 'Delete permanently')}</button>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                {(material.kind === 'chord' || material.kind === 'tablature' || material.kind === 'song') && (
+                  <button type="button" onClick={() => openMaterial(material)} className="text-xs font-medium text-[var(--studio-accent)]">{text('Abrir', 'Open')}</button>
+                )}
+                <button type="button" onClick={() => void moveToTrash(material)} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:text-red-500 hover:bg-[var(--studio-subtle)]" aria-label={text("Mover para a Lixeira", "Move to trash")}><Trash2 className="w-3.5 h-3.5" /></button>
+              </div>
+              <div className="flex items-center gap-2">
+              {snapshot && snapshot.collections.length > 0 && (
+                <select
+                  aria-label={text("Adicionar a uma coleção", "Add to a collection")}
+                  defaultValue="all"
+                  onChange={(event) => {
+                    void addToCollection(material.id, event.target.value);
+                    event.target.value = 'all';
+                  }}
+                  className="max-w-36 text-xs rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-muted)] px-2 py-1.5"
+                >
+                  <option value="all">{text("+ Coleção", "+ Collection")}</option>
+                  {snapshot.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
+                </select>
+              )}
+              {snapshot && snapshot.projects.length > 0 && (
+                <select aria-label={text("Adicionar a um projeto", "Add to a project")} defaultValue="all" onChange={(event) => { void addToProject(material.id, event.target.value); event.target.value = 'all'; }} className="max-w-36 text-xs rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] text-[var(--studio-muted)] px-2 py-1.5">
+                  <option value="all">{text("+ Projeto", "+ Project")}</option>
+                  {snapshot.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                </select>
+              )}
+              </div>
+            </>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  const projectRecords = snapshot?.projects ?? [];
+  const projectLinks = snapshot?.links ?? [];
+  const projectMaterials = snapshot?.materials ?? [];
+
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">NAVARRO / WORKSPACE</p>
+          <h2 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{text('Projetos', 'Projects')}</h2>
+          <p className="text-sm text-[var(--studio-muted)] mt-1">{countLabel(snapshot?.projects.length ?? 0, 'projeto', 'projetos', 'project', 'projects')} · {countLabel(activeMaterials.length, 'documento', 'documentos', 'document', 'documents')}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-[var(--studio-muted)]">{saving ? text('Salvando...', 'Saving...') : text('Salvo neste dispositivo', 'Saved on this device')}</span>
+          <button type="button" onClick={() => void exportEntireWorkspace()} disabled={exporting || saving} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--studio-border)] text-xs font-medium text-[var(--studio-text)] hover:border-[var(--studio-accent-border)] disabled:opacity-50">
+            <Download className="w-3.5 h-3.5" /> {exporting ? text('Preparando...', 'Preparing...') : text('Exportar tudo', 'Export all')}
+          </button>
+        </div>
+      </header>
+
+      <nav className="flex flex-wrap gap-1 border-b border-[var(--studio-border)] pb-3">
+        {sectionButton('overview', text('Visão geral', 'Overview'))}
+        {sectionButton('all', text('Documentos', 'Documents'))}
+        {sectionButton('collections', text('Coleções', 'Collections'))}
+        {sectionButton('projects', text('Projetos', 'Projects'))}
+        {sectionButton('trash', `${text('Lixeira', 'Trash')} ${trashEntries.length ? `(${trashEntries.length})` : ''}`)}
+      </nav>
+
+      {section === 'projects' ? (
+        selectedProject ? (
+          <section className="space-y-5">
+            <button type="button" onClick={() => { setSelectedProjectId(null); setSelectedProjectCollectionId(null); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: null }, globalThis.window.location.origin); }} className="inline-flex items-center gap-1 text-sm text-[var(--studio-accent)]">
+              <ChevronLeft className="w-4 h-4" /> {text('Todos os projetos', 'All projects')}
+            </button>
+            <header className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-[var(--studio-muted)]">PROJETO / {selectedProject.kind === 'show' ? 'SHOW' : selectedProject.kind === 'band' ? text('BANDA', 'BAND') : selectedProject.kind === 'recording' ? text('GRAVAÇÃO', 'RECORDING') : selectedProject.kind === 'practice' ? text('ENSAIO', 'REHEARSAL') : text('TRABALHO', 'WORK')}</p>
+                <h3 className="text-2xl font-semibold text-[var(--studio-text)] mt-1">{selectedProject.name}</h3>
+                <p className="text-sm text-[var(--studio-muted)] mt-1">{text('As músicas ficam organizadas em pastas. O Rider Técnico pertence ao projeto inteiro.', 'Songs are organized in collections. The technical rider belongs to the entire project.')}</p>
+              </div>
+              <button type="button" onClick={() => onOpenRider(selectedProject.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-4 py-2.5 text-sm font-medium">
+                <Music2 className="w-4 h-4" /> {selectedProjectRiders.length ? text('Abrir Rider do show', 'Open show rider') : text('Criar Rider do show', 'Create show rider')}
+              </button>
+            </header>
+            <section className="studio-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{text('RIDER TÉCNICO / PROJETO', 'TECHNICAL RIDER / PROJECT')}</p>
+                <h4 className="text-sm font-semibold text-[var(--studio-text)] mt-1">{text('Um Rider compartilhado por todo o show', 'One rider shared across the entire show')}</h4>
+                <p className="text-xs text-[var(--studio-muted)] mt-1">{selectedProjectRiders[0]?.title ?? text('O Rider deste projeto será salvo separadamente e não precisa ser repetido em cada música.', 'This project’s rider is saved separately and does not need to be repeated for each song.')}</p>
+              </div>
+              <span className="text-xs text-[var(--studio-muted)]">{selectedProjectRiders.length ? text('Rider salvo', 'Rider saved') : text('Ainda não criado', 'Not created yet')}</span>
+            </section>
+            {selectedProjectCollection ? (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <button type="button" onClick={() => setSelectedProjectCollectionId(null)} className="text-xs text-[var(--studio-accent)]">← {selectedProject.name}</button>
+                    <h4 className="text-xl font-semibold text-[var(--studio-text)] mt-1">{selectedProjectCollection.name}</h4>
+                    <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Documentos CifraLab desta música', 'CifraLab documents for this song')}</p>
+                  </div>
+                  <button type="button" onClick={() => onCreateSong(selectedProjectCollection.id)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] px-3 py-2 text-sm font-medium">
+                    <Plus className="w-4 h-4" /> {text('Novo documento musical', 'New music document')}
+                  </button>
+                </div>
+                {selectedCollectionMaterials.length === 0 ? (
+                  <div className="studio-card p-8 text-center">
+                    <Music2 className="w-6 h-6 mx-auto text-[var(--studio-muted)]" />
+                    <p className="text-sm font-medium text-[var(--studio-text)] mt-3">{text('Esta pasta ainda não tem documentos.', 'This collection does not have any documents yet.')}</p>
+                    <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Crie aqui a letra, cifra, tablatura e os demais conteúdos da música em um único documento CifraLab.', 'Create the lyrics, chord sheet, tablature, and other song materials here in a single CifraLab document.')}</p>
+                    <button type="button" onClick={() => onCreateSong(selectedProjectCollection.id)} className="mt-4 text-sm text-[var(--studio-accent)]">{text('Criar documento da música', 'Create song document')}</button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {selectedCollectionMaterials.map((material) => (
+                      <article key={material.id} className="studio-card p-4 min-w-0">
+                        <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Documento', 'Document')}</p>
+                        <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-1 truncate">{material.title}</h5>
+                        {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+                        <div className="mt-4 flex items-center justify-between">
+                          <span className="text-[10px] text-[var(--studio-muted)]">{formatDate(material.updatedAt, language)}</span>
+                          {material.kind === 'song' && <button type="button" onClick={() => openMaterial(material, selectedProjectCollection.id)} className="text-xs font-medium text-[var(--studio-accent)]">{text('Abrir documento', 'Open document')}</button>}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h4 className="text-lg font-semibold text-[var(--studio-text)]">{text('Músicas', 'Songs')}</h4>
+                    <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Cada pasta representa uma música e reúne seus documentos CifraLab.', 'Each collection represents a song and brings its CifraLab documents together.')}</p>
+                  </div>
+                  <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void createProjectCollection(selectedProject.id); }}>
+                    <input value={newProjectCollectionName} onChange={(event) => setNewProjectCollectionName(event.target.value)} placeholder={text("Nome da música", "Song name")} aria-label={text("Nome da música", "Song name")} className="w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
+                    <button type="submit" disabled={!newProjectCollectionName.trim()} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm disabled:opacity-40"><FolderPlus className="w-4 h-4" /> {text('Criar pasta', 'Create collection')}</button>
+                  </form>
+                </div>
+                {selectedProjectCollections.length === 0 ? (
+                  <div className="studio-card p-8 text-center">
+                    <FolderPlus className="w-6 h-6 mx-auto text-[var(--studio-muted)]" />
+                    <p className="text-sm font-medium text-[var(--studio-text)] mt-3">{text('Nenhuma música organizada ainda.', 'No songs organized yet.')}</p>
+                    <p className="text-xs text-[var(--studio-muted)] mt-1">{text('Crie uma pasta para cada música do repertório deste show.', 'Create a collection for each song in this show’s setlist.')}</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {selectedProjectCollections.map((collection) => {
+                      const count = collectionCounts.get(collection.id) ?? 0;
+                      return (
+                        <button key={collection.id} type="button" onClick={() => setSelectedProjectCollectionId(collection.id)} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"><FolderPlus className="w-4 h-4" /></span>
+                            <span className="text-[10px] text-[var(--studio-muted)]">{countLabel(count, 'documento', 'documentos', 'document', 'documents')}</span>
+                          </div>
+                          <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-3">{collection.name}</h5>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+          </section>
+        ) : (
+          <section className="space-y-4">
+            <form
+              className="studio-card grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,0.65fr)_auto]"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void createProject();
+              }}
+            >
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor="navarro-project-name" className="block text-xs font-medium text-[var(--studio-muted)]">{text('Nome do projeto', 'Project name')}</label>
+                <input
+                  id="navarro-project-name"
+                  value={newProjectName}
+                  onChange={(event) => setNewProjectName(event.target.value)}
+                  placeholder={text("Ex.: Turnê de verão", "e.g. Summer tour")}
+                  required
+                  className="min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 py-2 text-sm text-[var(--studio-text)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="navarro-project-kind" className="block text-xs font-medium text-[var(--studio-muted)]">{text('Tipo de projeto', 'Project type')}</label>
+                <select
+                  id="navarro-project-kind"
+                  value={newProjectKind}
+                  onChange={(event) => setNewProjectKind(event.target.value as ProjectKind)}
+                  className="min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 py-2 text-sm text-[var(--studio-text)]"
+                >
+                  <option value="show">Show</option>
+                  <option value="band">{text("Banda", "Band")}</option>
+                  <option value="recording">{text("Gravação", "Recording")}</option>
+                  <option value="practice">{text("Ensaio", "Rehearsal")}</option>
+                  <option value="other">{text("Outro", "Other")}</option>
+                </select>
+              </div>
+              <button type="submit" disabled={saving} className="studio-btn-accent inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {saving ? text('Criando...', 'Creating...') : text('Criar projeto', 'Create project')}
+              </button>
+            </form>
+
+            {projectRecords.length === 0 ? (
+              <div className="space-y-2 rounded-xl border border-dashed border-[var(--studio-border-strong)] px-5 py-6">
+                <h3 className="text-sm font-semibold text-[var(--studio-text)]">{text('Nenhum projeto ainda', 'No projects yet')}</h3>
+                <p className="max-w-xl text-sm leading-6 text-[var(--studio-muted)]">
+                  {text('Crie um projeto para reunir o repertório, os documentos musicais e um Rider Técnico compartilhado.', 'Create a project to bring together your setlist, music documents, and a shared technical rider.')}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {projectRecords.map((project) => {
+                  const folderCount = projectLinks.filter((link) => link.subjectType === 'project' && link.subjectId === project.id && link.relation === 'contains' && link.targetType === 'collection').length;
+                  const riderCount = projectLinks.filter((link) => link.subjectType === 'material' && link.relation === 'belongs_to_project' && link.targetId === project.id && projectMaterials.some((material) => material.id === link.subjectId && material.kind === 'rider')).length;
+                  const kindLabel = project.kind === 'band' ? text('Banda', 'Band') : project.kind === 'show' ? 'Show' : project.kind === 'recording' ? text('Gravação', 'Recording') : project.kind === 'practice' ? text('Ensaio', 'Rehearsal') : text('Projeto', 'Project');
+                  return (
+                    <button key={project.id} type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors">
+                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p>
+                      <h4 className="font-semibold text-sm text-[var(--studio-text)] mt-1">{project.name}</h4>
+                      <p className="text-xs text-[var(--studio-muted)] mt-2">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )
+      ) : section === 'collections' ? (
+        <section className="space-y-4">
+          <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void createCollection(); }}>
+            <input value={newCollectionName} onChange={(event) => setNewCollectionName(event.target.value)} placeholder={text("Nome da nova coleção", "New collection name")} className="flex-1 min-w-48 px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
+            <button type="submit" disabled={!newCollectionName.trim()} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--studio-text)] text-[var(--studio-surface)] text-sm disabled:opacity-40"><Plus className="w-4 h-4" /> {text('Criar coleção', 'Create collection')}</button>
+          </form>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {snapshot?.collections.map((collection) => (
+              <button key={collection.id} type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="text-left rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]">
+                <p className="font-medium text-sm text-[var(--studio-text)]">{collection.name}</p>
+                <p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <>
+          {section !== 'overview' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-48">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--studio-muted)]" />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Buscar por nome, artista ou conteúdo...", "Search by name, artist, or content...")} className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm" />
+              </div>
+              <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as MaterialFilter)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm">
+                <option value="all">{text("Todos os tipos", "All types")}</option>
+                <option value="song">{text('Músicas', 'Songs')}</option>
+                <option value="note">{text("Notas", "Notes")}</option>
+                <option value="document">{text("Documentos", "Documents")}</option>
+                <option value="rider">Riders</option>
+                <option value="other">{text("Outros", "Other")}</option>
+              </select>
+              <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm">
+                <option value="all">{text('Todos os projetos', 'All projects')}</option>
+                {snapshot?.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+              </select>
+              <select value={collectionFilter} onChange={(event) => setCollectionFilter(event.target.value)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm">
+                <option value="all">{text("Todas as coleções", "All collections")}</option>
+                {snapshot?.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
+              </select>
+              <div className="inline-flex border border-[var(--studio-border)] rounded-lg p-1">
+                <button type="button" onClick={() => setLayout('grid')} aria-label={text("Visualização em grade", "Grid view")} className={`p-1.5 rounded ${layout === 'grid' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><Grid2X2 className="w-4 h-4" /></button>
+                <button type="button" onClick={() => setLayout('list')} aria-label={text("Visualização em lista", "List view")} className={`p-1.5 rounded ${layout === 'list' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><List className="w-4 h-4" /></button>
+              </div>
+            </div>
+          )}
+
+          {section === 'overview' && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: text('Projetos', 'Projects'), count: snapshot?.projects.length ?? 0, action: () => setSection('projects') },
+                { label: text('Músicas', 'Songs'), count: activeMaterials.filter((item) => item.kind === 'song').length, action: () => { setTypeFilter('song'); setSection('all'); } },
+                { label: 'Riders', count: activeMaterials.filter((item) => item.kind === 'rider').length, action: () => { setTypeFilter('rider'); setSection('all'); } },
+                { label: text('Coleções', 'Collections'), count: snapshot?.collections.length ?? 0, action: () => setSection('collections') },
+              ].map((item) => <button key={item.label} type="button" onClick={item.action} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors"><p className="text-2xl font-semibold text-[var(--studio-text)]">{item.count}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{item.label}</p></button>)}
+            </div>
+          )}
+
+          {visibleMaterials.length === 0 ? (
+            <div className="studio-card p-8 text-center text-sm text-[var(--studio-muted)]">{text('Nenhum material encontrado.', 'No items found.')}</div>
+          ) : (
+            <div className={layout === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3' : 'space-y-2'}>
+              {(section === 'overview' ? visibleMaterials.slice(0, 6) : visibleMaterials).map(renderMaterial)}
+            </div>
+          )}
+          {section === 'overview' && activeMaterials.length > 6 && (
+            <button type="button" onClick={() => setSection('all')} className="text-sm text-[var(--studio-accent)]">{text('Ver todos os materiais', 'View all items')}</button>
+          )}
+        </>
+      )}
+      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+    </div>
+  );
+}

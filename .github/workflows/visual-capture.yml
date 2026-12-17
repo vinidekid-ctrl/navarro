@@ -1,0 +1,332 @@
+name: NAVARRO visual capture
+
+on:
+  push:
+    branches:
+      - feat/rider-visual-system-dec15
+      - feat/rider-preferences-i18n-dec15
+    paths-ignore:
+      - 'visual-captures/archive/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: navarro-visual-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install app dependencies
+        working-directory: navarro-criador-de-rider-clean
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck changed application
+        working-directory: navarro-criador-de-rider-clean
+        run: bun run lint
+
+      - name: Build application
+        working-directory: navarro-criador-de-rider-clean
+        run: bun run build
+
+      - name: Install Playwright
+        run: |
+          npm install --prefix /tmp playwright@1.56.1
+          /tmp/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Start local production preview
+        working-directory: navarro-criador-de-rider-clean
+        run: |
+          bun run preview --host 127.0.0.1 --port 4173 > /tmp/navarro-preview.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then
+              echo "Local production preview is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/navarro-preview.log
+          exit 1
+
+      - name: Capture NAVARRO screens
+        env:
+          TARGET_URL: http://127.0.0.1:4173/
+        run: |
+          mkdir -p visual-captures
+          rm -f visual-captures/*.png
+          cat > /tmp/capture.mjs <<'EOF'
+          import { chromium } from 'playwright';
+          import fs from 'node:fs/promises';
+
+          const browser = await chromium.launch({ headless: true });
+          const errors = [];
+          const diagnostics = {
+            target: process.env.TARGET_URL,
+            startedAt: new Date().toISOString(),
+            screenshots: [],
+            warnings: [],
+            browserErrors: errors
+          };
+          const desktop = await browser.newContext({
+            viewport: { width: 1440, height: 1000 },
+            deviceScaleFactor: 1
+          });
+          const page = await desktop.newPage();
+          page.on('pageerror', error => errors.push('PAGE: ' + error.message));
+          page.on('console', message => {
+            if (message.type() === 'error') errors.push('CONSOLE: ' + message.text());
+          });
+
+          const safeShot = async (target, name) => {
+            const path = 'visual-captures/' + name + '.png';
+            await target.screenshot({ path, fullPage: false, animations: 'disabled' });
+            diagnostics.screenshots.push(path);
+          };
+
+          const writeReport = async () => {
+            diagnostics.finishedAt = new Date().toISOString();
+            await fs.writeFile('visual-captures/diagnostic.json', JSON.stringify(diagnostics, null, 2));
+            const lines = [
+              '# NAVARRO — captura visual automática',
+              '',
+              '- URL: ' + diagnostics.target,
+              '- Resultado: ' + (diagnostics.result ?? 'incompleto'),
+              '- Capturas: ' + diagnostics.screenshots.length,
+              '- Erros de navegador: ' + errors.length,
+              '',
+              '## Arquivos'
+            ];
+            for (const shot of diagnostics.screenshots) lines.push('- ' + shot);
+            if (diagnostics.warnings.length) {
+              lines.push('', '## Avisos', ...diagnostics.warnings.map(item => '- ' + item));
+            }
+            if (errors.length) lines.push('', '## Erros', ...errors.map(item => '- ' + item));
+            await fs.writeFile('visual-captures/report.md', lines.join('\n') + '\n');
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+            }
+          };
+
+          try {
+            const base = process.env.TARGET_URL;
+            let response;
+            let appReady = false;
+            let lastDiagnostic = {};
+
+            // Wait for Vercel's branch alias to point at the newest deployment.
+            for (let attempt = 1; attempt <= 15; attempt++) {
+              response = await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => null);
+              await page.waitForTimeout(2000);
+              const currentUrl = page.url();
+              const navigationCount = await page.locator('[data-testid="rider-section-navigation"]').count().catch(() => 0);
+              lastDiagnostic = {
+                attempt,
+                status: response?.status() ?? null,
+                url: currentUrl,
+                title: await page.title().catch(() => ''),
+                body: (await page.locator('body').innerText().catch(() => '')).slice(0, 2500)
+              };
+
+              if (/vercel\.com\/login/i.test(currentUrl)) {
+                diagnostics.warnings.push('Preview protegido por autenticação Vercel; aguardando acesso público.');
+              } else if (navigationCount > 0) {
+                appReady = true;
+                break;
+              }
+              console.log('Preview readiness check ' + attempt + '/15: ' + currentUrl);
+              await page.waitForTimeout(5000);
+            }
+
+            await safeShot(page, '01-desktop-initial');
+            if (!appReady) {
+              diagnostics.result = 'falha: interface NAVARRO não ficou disponível';
+              diagnostics.initialPage = lastDiagnostic;
+              throw new Error('NAVARRO não ficou disponível após 5 minutos. Verifique o deployment/Deployment Protection.');
+            }
+
+            const demo = page.locator('[data-testid="load-demo-button"]');
+            if (await demo.count()) {
+              await demo.click();
+              await page.waitForTimeout(1200);
+            }
+            await safeShot(page, '02-desktop-example-canvas');
+
+            // Baseline section views in dark Portuguese.
+            for (const [id, filename] of [
+              ['dados', '03-dark-pt-project-data'],
+              ['equipamentos', '04-dark-pt-equipment'],
+              ['cabos', '05-dark-pt-connections'],
+              ['infra', '06-dark-pt-infrastructure']
+            ]) {
+              await page.locator('[data-testid="nav-card-' + id + '"]').click({ timeout: 15000 });
+              await page.waitForTimeout(450);
+              await safeShot(page, filename);
+              const close = page.getByRole('button', { name: /Voltar ao mapa|Back to map/ });
+              if (await close.count()) await close.click();
+              await page.waitForTimeout(200);
+            }
+
+            const preferences = page.getByRole('button', { name: /Interface preferences|Preferências da interface/ });
+            if (await preferences.count()) {
+              await preferences.click();
+              await page.locator('#navarro-theme').selectOption('system');
+              await page.emulateMedia({ colorScheme: 'light' });
+              await page.waitForTimeout(350);
+              if (await page.locator('.nv-app-shell').getAttribute('data-theme') !== 'light') {
+                throw new Error('System appearance did not follow the light OS preference.');
+              }
+              await safeShot(page, '10-system-follows-light');
+              await page.emulateMedia({ colorScheme: 'dark' });
+              await page.waitForTimeout(350);
+              if (await page.locator('.nv-app-shell').getAttribute('data-theme') !== 'dark') {
+                throw new Error('System appearance did not follow the dark OS preference.');
+              }
+              await safeShot(page, '11-system-follows-dark');
+              await page.locator('#navarro-theme').selectOption('light');
+              await page.waitForTimeout(300);
+              await safeShot(page, '12-desktop-light-theme');
+              await page.locator('#navarro-language').selectOption('en');
+              await page.waitForTimeout(300);
+              await safeShot(page, '13-desktop-english-preferences');
+              await preferences.click();
+              await page.reload({ waitUntil: 'domcontentloaded' });
+              await page.waitForSelector('[data-testid="rider-section-navigation"]', { timeout: 15000 });
+              await preferences.click();
+              const persistedTheme = await page.locator('#navarro-theme').inputValue();
+              const persistedLanguage = await page.locator('#navarro-language').inputValue();
+              if (persistedTheme !== 'light' || persistedLanguage !== 'en') {
+                throw new Error('Theme and language preferences did not persist after reload.');
+              }
+              await safeShot(page, '14-preferences-persist-after-reload');
+              await preferences.click();
+            } else {
+              diagnostics.warnings.push('Painel de preferências não encontrado.');
+            }
+
+            for (const [id, filename] of [
+              ['dados', '16-light-en-project-data'],
+              ['equipamentos', '17-light-en-equipment'],
+              ['cabos', '18-light-en-connections'],
+              ['infra', '19-light-en-infrastructure']
+            ]) {
+              await page.locator('[data-testid="nav-card-' + id + '"]').click({ timeout: 15000 });
+              await page.waitForTimeout(500);
+              await safeShot(page, filename);
+              const close = page.getByRole('button', { name: /Voltar ao mapa|Back to map/ });
+              if (await close.count()) await close.click();
+              await page.waitForTimeout(250);
+            }
+
+            const preview = page.locator('[data-testid="preview-export-nav-button"]');
+            if (await preview.count()) {
+              await preview.click();
+              await page.waitForTimeout(900);
+              await safeShot(page, '07-desktop-preview-export');
+              const pdfSheet = page.locator('[data-testid="a4-sheet-page-1"]');
+              await pdfSheet.scrollIntoViewIfNeeded();
+              await page.waitForTimeout(500);
+              await safeShot(page, '20-pdf-sheet-english');
+              if (await preferences.count()) {
+                await preferences.click();
+                await page.locator('#navarro-language').selectOption('pt');
+                await preferences.click();
+                await page.waitForTimeout(400);
+                await pdfSheet.scrollIntoViewIfNeeded();
+                await page.waitForTimeout(300);
+                await safeShot(page, '21-pdf-sheet-portuguese');
+              }
+            } else {
+              diagnostics.warnings.push('Botão de pré-visualização/exportação não encontrado.');
+            }
+
+            const tablet = await browser.newContext({
+              viewport: { width: 900, height: 1100 },
+              deviceScaleFactor: 1,
+              isMobile: false
+            });
+            const tabletPage = await tablet.newPage();
+            tabletPage.on('pageerror', error => errors.push('TABLET PAGE: ' + error.message));
+            await tabletPage.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await tabletPage.locator('[data-testid="rider-section-navigation"]').waitFor({ timeout: 30000 });
+            await tabletPage.waitForTimeout(1000);
+            const tabletDemo = tabletPage.locator('[data-testid="load-demo-button"]');
+            if (await tabletDemo.count()) {
+              await tabletDemo.click();
+              await tabletPage.waitForTimeout(1000);
+            }
+            await safeShot(tabletPage, '08-tablet-canvas');
+            await tabletPage.locator('[data-testid="nav-card-equipamentos"]').click();
+            await tabletPage.waitForTimeout(600);
+            await safeShot(tabletPage, '09-tablet-equipment-overlay');
+
+            const tabletWidth = await tabletPage.evaluate(() => ({
+              viewport: window.innerWidth,
+              document: document.documentElement.scrollWidth
+            }));
+            if (tabletWidth.document > tabletWidth.viewport + 2) {
+              diagnostics.warnings.push('Overflow horizontal no tablet: ' + tabletWidth.document + 'px em viewport de ' + tabletWidth.viewport + 'px.');
+            }
+            await tablet.close();
+
+            const desktopWidth = await page.evaluate(() => ({
+              viewport: window.innerWidth,
+              document: document.documentElement.scrollWidth
+            }));
+            if (desktopWidth.document > desktopWidth.viewport + 2) {
+              diagnostics.warnings.push('Overflow horizontal no desktop: ' + desktopWidth.document + 'px em viewport de ' + desktopWidth.viewport + 'px.');
+            }
+
+            diagnostics.result = 'sucesso';
+            await fs.writeFile('visual-captures/browser-errors.txt', errors.join('\n') || 'No browser errors captured.\n');
+            console.log('Captured desktop and tablet NAVARRO screens.');
+          } catch (error) {
+            diagnostics.failure = error.message;
+            await fs.writeFile('visual-captures/browser-errors.txt', errors.join('\n') || 'No browser errors captured.\n');
+            throw error;
+          } finally {
+            await writeReport();
+            await browser.close();
+          }
+          EOF
+          node /tmp/capture.mjs
+
+      - name: Archive screenshots for the Notion project record
+        if: always()
+        run: |
+          if compgen -G "visual-captures/*.png" > /dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin docs/navarro-preferences-captures-2026-12-15 || true
+            if git show-ref --verify --quiet refs/remotes/origin/docs/navarro-preferences-captures-2026-12-15; then
+              git checkout -B docs/navarro-preferences-captures-2026-12-15 origin/docs/navarro-preferences-captures-2026-12-15
+            else
+              git checkout -b docs/navarro-preferences-captures-2026-12-15
+            fi
+            mkdir -p visual-captures/archive/2026-12-15
+            rm -f visual-captures/archive/2026-12-15/*.png
+            cp visual-captures/*.png visual-captures/archive/2026-12-15/
+            git add visual-captures/archive/2026-12-15/*.png
+            if ! git diff --cached --quiet; then
+              git commit -m "docs: archive NAVARRO preference screenshots"
+              git push origin "HEAD:refs/heads/docs/navarro-preferences-captures-2026-12-15"
+            fi
+          fi
+
+      - name: Upload visual captures and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: navarro-visual-captures
+          path: visual-captures/
+          if-no-files-found: warn
+          retention-days: 7
