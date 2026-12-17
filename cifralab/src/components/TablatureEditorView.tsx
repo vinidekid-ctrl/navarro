@@ -550,8 +550,7 @@ export function TablatureEditorView({
           </div>
 
           {/* Quick Techniques & Measure Controls */}
-          {(!embedded || showAdvanced) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--studio-border)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--studio-border)]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-[var(--studio-muted)] mr-1">
                   {t.tablature.techniquesLabel}
@@ -598,8 +597,7 @@ export function TablatureEditorView({
                   {t.tablature.measureBtn}
                 </button>
               </div>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Interactive Tablature Grid */}
