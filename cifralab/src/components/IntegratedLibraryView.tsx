@@ -54,9 +54,10 @@ interface IntegratedLibraryViewProps {
   folders: ProjectFolder[];
   chords: SavedChord[];
   tablatures: SavedTablature[];
-  onOpenSong: (song: MaterialRecord, collectionId?: string, returnSection?: LibrarySection) => void;
+  onOpenSong: (song: MaterialRecord, collectionId?: string, returnSection?: LibrarySection, returnCollectionId?: string | null) => void;
   onCreateSong: (collectionId: string) => void;
   initialSection?: LibrarySection;
+  initialCollectionId?: string | null;
   onOpenRider: (projectId: string) => void;
 }
 
@@ -198,6 +199,7 @@ export function IntegratedLibraryView({
   onCreateSong,
   onOpenRider,
   initialSection,
+  initialCollectionId,
 }: IntegratedLibraryViewProps) {
   const languageRef = useRef(language);
   languageRef.current = language;
@@ -228,12 +230,14 @@ export function IntegratedLibraryView({
   const [requestedProjectId, setRequestedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [riderStorageRevision, setRiderStorageRevision] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
-  const [selectedProjectCollectionId, setSelectedProjectCollectionId] = useState<string | null>(null);
+  const [selectedProjectCollectionId, setSelectedProjectCollectionId] = useState<string | null>(() => initialCollectionId ?? null);
+  const previousProjectIdRef = useRef(projectId);
 
   useEffect(() => {
     setRequestedProjectId(projectId);
     setSelectedProjectId(projectId);
-    setSelectedProjectCollectionId(null);
+    if (previousProjectIdRef.current !== projectId) setSelectedProjectCollectionId(null);
+    previousProjectIdRef.current = projectId;
     if (projectId) setSection('projects');
   }, [projectId]);
 
@@ -981,7 +985,7 @@ export function IntegratedLibraryView({
   const openMaterial = (material: MaterialRecord, collectionId?: string) => {
     if (material.kind !== 'song') return;
     const linkedCollectionId = collectionId ?? snapshot?.links.find((link) => link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'in_collection')?.targetId;
-    onOpenSong(material, linkedCollectionId, section);
+    onOpenSong(material, linkedCollectionId, section, linkedCollectionId ?? null);
   };
 
   const sectionButton = (value: LibrarySection, label: string) => (
