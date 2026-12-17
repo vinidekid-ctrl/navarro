@@ -1223,6 +1223,8 @@ export function IntegratedLibraryView({
   };
 
   const projectRecords = (snapshot?.projects ?? []).filter((project) => !project.deletedAt);
+  const projectLinks = snapshot?.links ?? [];
+  const projectMaterials = snapshot?.materials ?? [];
   const visibleProjectRecords = projectRecords
     .filter((project) => projectKindFilter === 'all' || project.kind === projectKindFilter)
     .filter((project) => `${project.name} ${project.description}`.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(projectSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
@@ -1243,8 +1245,6 @@ export function IntegratedLibraryView({
       : sortOrder === 'name-desc'
         ? b.name.localeCompare(a.name, language === 'en' ? 'en' : 'pt-BR')
         : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  const projectLinks = snapshot?.links ?? [];
-  const projectMaterials = snapshot?.materials ?? [];
 
   return (
     <div className="space-y-4">
