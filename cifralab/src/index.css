@@ -110,7 +110,7 @@
 }
 
 .studio-btn-accent {
-  background-color: var(--studio-accent-text);
+  background-color: var(--studio-accent);
   color: #FFFFFF;
 }
 
@@ -220,7 +220,7 @@
 .music-toolbar-primary {
   background: var(--studio-accent);
   color: white;
-  border-color: var(--studio-accent-text);
+  border-color: var(--studio-accent);
 }
 .music-toolbar-primary:disabled { opacity: .45; cursor: not-allowed; }
 .music-font-controls {
