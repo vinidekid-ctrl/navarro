@@ -13,6 +13,8 @@ import {
   X,
   MoreHorizontal,
   Pencil,
+  ImagePlus,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   CollectionRecord,
@@ -84,6 +86,39 @@ const createId = (prefix: string): string => {
 
 const formatDate = (value: string, language: LanguageCode): string =>
   new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
+
+function ProjectThumbnail({ project, className = '' }: { project: ProjectRecord; className?: string }) {
+  const cover = typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
+  if (cover) return <img src={cover} alt="" className={`h-full w-full object-cover ${className}`} />;
+  const accent = project.kind === 'recording' ? '#C94B45' : project.kind === 'band' ? '#6D8F82' : project.kind === 'practice' ? '#8A83A8' : '#B58B62';
+  return (
+    <div className={`relative isolate overflow-hidden bg-[#121417] ${className}`} aria-hidden="true">
+      <svg viewBox="0 0 640 300" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id={`cover-${project.id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#24292E" />
+            <stop offset="1" stopColor="#101214" />
+          </linearGradient>
+          <pattern id={`grid-${project.id}`} width="28" height="28" patternUnits="userSpaceOnUse">
+            <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#FFFFFF" strokeOpacity=".055" strokeWidth="1" />
+          </pattern>
+        </defs>
+        <rect width="640" height="300" fill={`url(#cover-${project.id})`} />
+        <rect width="640" height="300" fill={`url(#grid-${project.id})`} />
+        <circle cx="520" cy="72" r="118" fill={accent} opacity=".14" />
+        <circle cx="520" cy="72" r="78" fill="none" stroke={accent} strokeWidth="1.5" opacity=".6" />
+        <circle cx="520" cy="72" r="48" fill="none" stroke={accent} strokeWidth="1" opacity=".35" />
+        <path d="M0 236 C90 190 135 268 230 216 S380 180 470 224 S570 255 640 205" fill="none" stroke={accent} strokeWidth="3" opacity=".9" />
+        <path d="M0 255 C90 209 135 287 230 235 S380 199 470 243 S570 274 640 224" fill="none" stroke="#F0EEE8" strokeWidth="1" opacity=".35" />
+        <path d="M64 72 V172 M64 72 L112 58 V148" fill="none" stroke={accent} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" opacity=".95" />
+        <circle cx="48" cy="178" r="18" fill={accent} />
+        <circle cx="96" cy="154" r="18" fill={accent} />
+        <path d="M0 0 H640 V8 H0Z" fill={accent} opacity=".85" />
+      </svg>
+      <span className="absolute bottom-3 left-4 text-[10px] font-semibold tracking-[.28em] text-[#F0EEE8]/65">NAVARRO / {project.kind.toUpperCase()}</span>
+    </div>
+  );
+}
 
 function mergeSnapshot(
   current: WorkspaceSnapshot,
@@ -228,6 +263,8 @@ export function IntegratedLibraryView({
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => void } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [thumbnailTarget, setThumbnailTarget] = useState<string | null>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
   const commitSnapshot = useCallback(async (
     update: WorkspaceSnapshot | ((current: WorkspaceSnapshot | null) => WorkspaceSnapshot),
@@ -462,6 +499,59 @@ export function IntegratedLibraryView({
       return { ...base, collections: [...base.collections, collection] };
     });
     setNewCollectionName('');
+  };
+
+  const saveProjectThumbnail = async (file: File) => {
+    const targetId = thumbnailTarget;
+    if (!targetId || !snapshot) return;
+    if (!file.type.startsWith('image/')) {
+      setError(text('Escolha um arquivo de imagem.', 'Choose an image file.'));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError(text('A imagem deve ter até 8 MB.', 'The image must be 8 MB or smaller.'));
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 960 / bitmap.width, 540 / bitmap.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas indisponível.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const coverDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const now = new Date().toISOString();
+      await commitSnapshot((current) => current ? ({
+        ...current,
+        projects: current.projects.map((project) => project.id === targetId
+          ? { ...project, metadata: { ...(project.metadata ?? {}), coverDataUrl }, updatedAt: now }
+          : project),
+      }) : snapshot);
+      setNotice(text('Miniatura do projeto atualizada.', 'Project thumbnail updated.'));
+    } catch (cause) {
+      setError(errorMessage(cause, 'Não foi possível processar a imagem.', 'Unable to process this image.'));
+    } finally {
+      setThumbnailTarget(null);
+      if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+    }
+  };
+
+  const removeProjectThumbnail = async (projectId: string) => {
+    const now = new Date().toISOString();
+    await commitSnapshot((current) => current ? ({
+      ...current,
+      projects: current.projects.map((project) => {
+        if (project.id !== projectId || !project.metadata) return project;
+        const metadata = { ...project.metadata };
+        delete metadata.coverDataUrl;
+        return { ...project, metadata, updatedAt: now };
+      }),
+    }) : snapshot);
+    setThumbnailTarget(null);
+    setNotice(text('Miniatura padrão restaurada.', 'Default thumbnail restored.'));
   };
 
   const createProject = async () => {
@@ -1021,6 +1111,7 @@ export function IntegratedLibraryView({
               <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
               <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
               {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+              {typeof material.content?.payload?.externalMusicUrl === 'string' && /^https?:\/\//i.test(material.content.payload.externalMusicUrl) && <a href={material.content.payload.externalMusicUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--studio-accent-text)] hover:underline"><ExternalLink className="h-3 w-3" />{text('Abrir música', 'Open track')}</a>}
             </div>
           </div>
           <span className="text-[10px] text-[var(--studio-muted)] shrink-0">{formatDate(material.updatedAt, language)}</span>
@@ -1331,9 +1422,10 @@ export function IntegratedLibraryView({
                   const kindLabel = project.kind === 'band' ? text('Banda', 'Band') : project.kind === 'show' ? 'Show' : project.kind === 'recording' ? text('Gravação', 'Recording') : project.kind === 'practice' ? text('Ensaio', 'Rehearsal') : text('Projeto', 'Project');
                   return <article key={project.id} className="studio-card flex items-start justify-between gap-2 p-4 hover:border-[var(--studio-accent-border)] transition-colors">
                     <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setProjectFilter(project.id); setCollectionFilter('all'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="min-w-0 flex-1 text-left">
-                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pendente', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
+                      <div className="mb-3 aspect-[16/7] overflow-hidden rounded-lg border border-[var(--studio-border)]"><ProjectThumbnail project={project} /></div>
+                      <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{kindLabel}</p><h4 className="mt-1 truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</h4><p className="mt-2 text-xs text-[var(--studio-muted)]">{countLabel(folderCount, 'música', 'músicas', 'song', 'songs')} · {riderCount ? text('Rider salvo', 'Rider saved') : text('Rider pending', 'Rider pending')}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{text('Atualizado em ', 'Updated ')}{formatDate(project.updatedAt, language)}</p>
                     </button>
-                    <details className="relative shrink-0"><summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
+                    <details className="relative shrink-0"><summary aria-label={text('Ações do projeto', 'Project actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do projeto', 'Project actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setThumbnailTarget(project.id); requestAnimationFrame(() => thumbnailInputRef.current?.click()); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><ImagePlus className="h-3.5 w-3.5" />{text('Personalizar miniatura', 'Customize thumbnail')}</button>{typeof project.metadata?.coverDataUrl === 'string' && <button type="button" onClick={() => void removeProjectThumbnail(project.id)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]">{text('Restaurar miniatura padrão', 'Restore default thumbnail')}</button>}<button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'project', id: project.id, name: project.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear', 'Rename')}</button><button type="button" onClick={() => requestMoveProjectToTrash(project)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details>
                   </article>;
                 })}
               </div>}
@@ -1421,6 +1513,7 @@ export function IntegratedLibraryView({
           )}
         </>
       )}
+      <input ref={thumbnailInputRef} type="file" accept="image/*" className="hidden" aria-label={text('Escolher miniatura do projeto', 'Choose project thumbnail')} onChange={(event) => { const file = event.target.files?.[0]; if (file) void saveProjectThumbnail(file); }} />
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
       {confirmation && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmation(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="navarro-confirm-title" aria-describedby="navarro-confirm-description" className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-confirm-title" className="text-lg font-semibold text-[var(--studio-text)]">{confirmation.title}</h3><p id="navarro-confirm-description" className="mt-2 text-sm leading-6 text-[var(--studio-muted)]">{confirmation.description}</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirmation(null)} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="button" onClick={() => { const action = confirmation.onConfirm; setConfirmation(null); action(); }} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{confirmation.confirmLabel}</button></div></section></div>}
       {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onKeyDown={(event) => { if (event.key === 'Escape') { setRenameTarget(null); setRenameError(null); } }} onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : renameTarget.type === 'collection' ? text('Renomear pasta', 'Rename folder') : text('Renomear documento', 'Rename document')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
