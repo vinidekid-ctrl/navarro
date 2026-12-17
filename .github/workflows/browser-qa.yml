@@ -33,9 +33,7 @@ jobs:
       - name: Install application dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build NAVARRO and CifraLab for GitHub Pages
-        env:
-          GITHUB_PAGES: "true"
+      - name: Build NAVARRO and CifraLab for local preview
         run: bun run build
 
       - name: Set up Node.js
@@ -53,7 +51,7 @@ jobs:
         run: |
           bun run preview --host 127.0.0.1 --port 4173 > /tmp/navarro-preview.log 2>&1 &
           for attempt in $(seq 1 40); do
-            if curl --fail --silent http://127.0.0.1:4173/navarro/ > /dev/null; then exit 0; fi
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
             sleep 2
           done
           cat /tmp/navarro-preview.log
@@ -62,7 +60,7 @@ jobs:
       - name: Run synthetic browser QA
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/navarro-playwright/node_modules/playwright
-          BASE_URL: http://127.0.0.1:4173/navarro/
+          BASE_URL: http://127.0.0.1:4173/
           ARTIFACTS_DIR: ../artifacts
         run: node ../scripts/browser-qa.cjs
 
