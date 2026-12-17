@@ -24,13 +24,13 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   const openProjects = async () => {
     process.stdout.write('Clicking global Projects navigation...\\n');
     await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Projetos' }).click();
-    await page.waitForTimeout(1200);
-    process.stdout.write(`Iframe count: ${await page.locator('iframe').count()} | page text: ${(await page.locator('body').innerText()).slice(0, 500)}\\n`);
-    const frameText = await frame.locator('body').innerText().catch((error) => `iframe unavailable: ${error.message}`);
-    process.stdout.write(`CifraLab text: ${frameText.slice(0, 1200)}\\n`);
-    await page.screenshot({ path: path.join(artifactsDir, 'navarro-navigation-debug.png'), fullPage: true });
+    await frame.locator('body').waitFor({ timeout: 15000 });
+    await frame.getByRole('button', { name: 'Projetos', exact: true }).first().click();
     await frame.locator('#navarro-project-name, #navarro-first-project-name').first().waitFor({ timeout: 15000 }).catch(async () => {
-      await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ timeout: 10000 });
+      const body = await frame.locator('body').innerText();
+      process.stdout.write(`Library Projects section text: ${body.slice(0, 1800)}\\n`);
+      await page.screenshot({ path: path.join(artifactsDir, 'navarro-navigation-debug.png'), fullPage: true });
+      throw new Error('The Library Projects section did not expose its project form.');
     });
   };
   const createProject = async (name) => {
