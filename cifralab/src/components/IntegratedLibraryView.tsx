@@ -1545,8 +1545,8 @@ export function IntegratedLibraryView({
               </select>
               <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="px-3 py-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
               <div className="inline-flex border border-[var(--studio-border)] rounded-lg p-1">
-                <button type="button" onClick={() => setLayout('grid')} aria-label={text("Visualização em grade", "Grid view")} className={`p-1.5 rounded ${layout === 'grid' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><Grid2X2 className="w-4 h-4" /></button>
-                <button type="button" onClick={() => setLayout('list')} aria-label={text("Visualização em lista", "List view")} className={`p-1.5 rounded ${layout === 'list' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><List className="w-4 h-4" /></button>
+                <button type="button" onClick={() => setLayout('grid')} aria-label={text("Visualização em grade", "Grid view")} aria-pressed={layout === 'grid'} className={`p-1.5 rounded ${layout === 'grid' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><Grid2X2 className="w-4 h-4" /></button>
+                <button type="button" onClick={() => setLayout('list')} aria-label={text("Visualização em lista", "List view")} aria-pressed={layout === 'list'} className={`p-1.5 rounded ${layout === 'list' ? 'bg-[var(--studio-subtle)] text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'}`}><List className="w-4 h-4" /></button>
               </div>
             </div>
           )}
