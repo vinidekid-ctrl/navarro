@@ -1,0 +1,117 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
+
+const baseURL = process.env.BASE_URL || 'http://127.0.0.1:4173/navarro/';
+const artifactsDir = path.resolve(process.env.ARTIFACTS_DIR || 'artifacts');
+fs.mkdirSync(artifactsDir, { recursive: true });
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const frame = page.frameLocator('iframe[title="NAVARRO — Projetos e CifraLab"]');
+  const waitForSaved = async () => {
+    await page.waitForFunction(() => document.querySelector('[data-testid="save-status-badge"]')?.getAttribute('aria-label') === 'Salvo', null, { timeout: 15000 });
+  };
+  const openProjects = async () => {
+    await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Projetos' }).click();
+    await frame.locator('#navarro-project-name').waitFor({ timeout: 15000 }).catch(async () => {
+      await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ timeout: 10000 });
+    });
+  };
+  const createProject = async (name) => {
+    await frame.locator('#navarro-project-name').fill(name);
+    await frame.getByRole('button', { name: 'Criar projeto' }).click();
+    await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ timeout: 15000 });
+  };
+  const openRider = async () => {
+    const createOrOpen = frame.getByRole('button', { name: /(?:Criar|Abrir) Rider do show/ });
+    await createOrOpen.click();
+    await page.locator('.nv-app-shell').waitFor({ timeout: 15000 });
+    await page.locator('#artistName').waitFor({ timeout: 15000 });
+    await waitForSaved();
+  };
+
+  try {
+    await page.goto(baseURL, { waitUntil: 'networkidle' });
+    await page.getByTestId('navarro-global-navigation').waitFor();
+    await openProjects();
+
+    const suffix = Date.now().toString();
+    const projectA = `QA Rider A ${suffix}`;
+    const projectB = `QA Rider B ${suffix}`;
+
+    await createProject(projectA);
+    await openRider();
+    await page.locator('#artistName').fill('Synthetic Artist Alpha');
+    await waitForSaved();
+
+    // Browser-like history must return to the same project context and forward again.
+    await page.getByTestId('navarro-history-back').click();
+    await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ timeout: 15000 });
+    await page.getByTestId('navarro-history-forward').click();
+    await page.locator('#artistName').waitFor({ timeout: 15000 });
+    await assert.equal(await page.locator('#artistName').inputValue(), 'Synthetic Artist Alpha');
+
+    await openProjects();
+    await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
+    await frame.locator('#navarro-project-name').waitFor({ timeout: 15000 });
+    await createProject(projectB);
+    await openRider();
+    assert.equal(await page.locator('#artistName').inputValue(), '', 'A second project must start with an independent Rider state.');
+    await page.locator('#artistName').fill('Synthetic Artist Beta');
+    await waitForSaved();
+
+    // Return to the Library, select project A, and verify its own saved state survived.
+    await openProjects();
+    await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
+    await frame.getByRole('button', { name: new RegExp(projectA) }).click();
+    await frame.getByRole('button', { name: 'Abrir Rider do show' }).waitFor({ timeout: 15000 });
+    await frame.getByText('Rider salvo', { exact: true }).waitFor({ timeout: 15000 });
+    await openRider();
+    assert.equal(await page.locator('#artistName').inputValue(), 'Synthetic Artist Alpha');
+
+    const persisted = await page.evaluate(async () => {
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('navarro-workspace');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const transaction = database.transaction(['riders', 'workspaces'], 'readonly');
+      const ridersRequest = transaction.objectStore('riders').getAll();
+      const workspaceRequest = transaction.objectStore('workspaces').get('primary');
+      const [riders, workspaceRecord] = await Promise.all([
+        new Promise((resolve, reject) => { ridersRequest.onsuccess = () => resolve(ridersRequest.result); ridersRequest.onerror = () => reject(ridersRequest.error); }),
+        new Promise((resolve, reject) => { workspaceRequest.onsuccess = () => resolve(workspaceRequest.result); workspaceRequest.onerror = () => reject(workspaceRequest.error); }),
+      ]);
+      database.close();
+      return { riders, snapshot: workspaceRecord?.snapshot ?? null };
+    });
+    const projects = persisted.snapshot?.projects ?? [];
+    const idA = projects.find((project) => project.name === projectA)?.id;
+    const idB = projects.find((project) => project.name === projectB)?.id;
+    assert.ok(idA && idB && idA !== idB, 'Library projects must have distinct IDs.');
+    const riderA = persisted.riders.find((rider) => rider.projectId === idA);
+    const riderB = persisted.riders.find((rider) => rider.projectId === idB);
+    assert.equal(riderA?.state?.showDetails?.artistName, 'Synthetic Artist Alpha');
+    assert.equal(riderB?.state?.showDetails?.artistName, 'Synthetic Artist Beta');
+    for (const projectId of [idA, idB]) {
+      assert.ok(persisted.snapshot.materials.some((material) => material.id === `rider-project-${projectId}`), 'Rider must have a first-class Library material.');
+      assert.ok(persisted.snapshot.links.some((link) => link.subjectId === `rider-project-${projectId}` && link.relation === 'belongs_to_project' && link.targetId === projectId), 'Rider must be linked to its owning Library project.');
+    }
+
+    await page.screenshot({ path: path.join(artifactsDir, 'navarro-project-rider-sync.png'), fullPage: true });
+    assert.deepEqual(pageErrors, [], `Browser page errors: ${pageErrors.join('; ')}`);
+    process.stdout.write(JSON.stringify({ result: 'PASS', projectA, projectB, isolatedProjectRiders: persisted.riders.length, browserHistory: 'PASS', librarySynchronization: 'PASS', pageErrors }, null, 2) + '\\n');
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
