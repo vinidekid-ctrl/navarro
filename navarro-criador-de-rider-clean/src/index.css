@@ -1,55 +1,56 @@
 @import "tailwindcss";
+@import "../../shared/navarro-design-tokens.css";
 
 /* NAVARRO semantic design tokens. Keep product identity separate from status and signal colors. */
 :root,
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --nv-bg: #191C1E;
-  --nv-surface-1: #121417;
-  --nv-surface-2: #181B1F;
-  --nv-surface-3: #20242A;
-  --nv-surface-raised: #24292E;
-  --nv-text: #F0EEE8;
-  --nv-text-muted: #A1A1AA;
-  --nv-text-subtle: #717780;
-  --nv-border: rgba(255, 255, 255, 0.10);
-  --nv-border-strong: rgba(255, 255, 255, 0.16);
-  --nv-brand: #C94B45;
-  --nv-brand-hover: #D65A53;
-  --nv-brand-soft: rgba(201, 75, 69, 0.14);
-  --nv-brand-border: rgba(201, 75, 69, 0.42);
-  --nv-success: #34D399;
-  --nv-success-soft: rgba(16, 185, 129, 0.12);
-  --nv-warning: #FBBF24;
-  --nv-danger: #F87171;
-  --nv-focus: rgba(201, 75, 69, 0.55);
-  --nv-scrollbar: rgba(255, 255, 255, 0.14);
-  --nv-scrollbar-hover: rgba(255, 255, 255, 0.24);
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-surface);
+  --nv-surface-3: var(--navarro-subtle);
+  --nv-surface-raised: var(--navarro-raised);
+  --nv-text: var(--navarro-text);
+  --nv-text-muted: var(--navarro-text-muted);
+  --nv-text-subtle: var(--navarro-text-subtle);
+  --nv-border: var(--navarro-border);
+  --nv-border-strong: var(--navarro-border-strong);
+  --nv-brand: var(--navarro-brand);
+  --nv-brand-text: var(--navarro-brand-text);
+  --nv-brand-hover: var(--navarro-brand-hover);
+  --nv-brand-soft: var(--navarro-brand-soft);
+  --nv-brand-border: var(--navarro-brand-border);
+  --nv-success: var(--navarro-success);
+  --nv-success-soft: var(--navarro-success-soft);
+  --nv-warning: var(--navarro-warning);
+  --nv-danger: var(--navarro-danger);
+  --nv-focus: var(--navarro-focus);
+  --nv-scrollbar: var(--navarro-scrollbar);
+  --nv-scrollbar-hover: var(--navarro-scrollbar-hover);
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
-  --nv-bg: #F2F1EE;
-  --nv-surface-1: #FFFFFF;
-  --nv-surface-2: #F8F7F4;
-  --nv-surface-3: #EEECE7;
-  --nv-surface-raised: #FFFFFF;
-  --nv-text: #202326;
-  --nv-text-muted: #555D65;
-  --nv-text-subtle: #747B82;
-  --nv-border: rgba(32, 35, 38, 0.12);
-  --nv-border-strong: rgba(32, 35, 38, 0.2);
-  --nv-brand: #B83F3A;
-  --nv-brand-hover: #A93632;
-  --nv-brand-soft: rgba(184, 63, 58, 0.09);
-  --nv-brand-border: rgba(184, 63, 58, 0.35);
-  --nv-success: #16845B;
-  --nv-success-soft: rgba(22, 132, 91, 0.09);
-  --nv-warning: #A66A0A;
-  --nv-danger: #B93838;
-  --nv-focus: rgba(184, 63, 58, 0.5);
-  --nv-scrollbar: rgba(32, 35, 38, 0.2);
-  --nv-scrollbar-hover: rgba(32, 35, 38, 0.34);
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-subtle);
+  --nv-surface-3: var(--navarro-raised);
+  --nv-surface-raised: var(--navarro-panel);
+  --nv-text: var(--navarro-text);
+  --nv-text-muted: var(--navarro-text-muted);
+  --nv-text-subtle: var(--navarro-text-subtle);
+  --nv-border: var(--navarro-border);
+  --nv-border-strong: var(--navarro-border-strong);
+  --nv-brand: var(--navarro-brand);
+  --nv-brand-text: var(--navarro-brand-text);
+  --nv-brand-hover: var(--navarro-brand-hover);
+  --nv-brand-soft: var(--navarro-brand-soft);
+  --nv-brand-border: var(--navarro-brand-border);
+  --nv-success: var(--navarro-success);
+  --nv-success-soft: var(--navarro-success-soft);
+  --nv-warning: var(--navarro-warning);
+  --nv-danger: var(--navarro-danger);
+  --nv-focus: var(--navarro-focus);
+  --nv-scrollbar: var(--navarro-scrollbar);
+  --nv-scrollbar-hover: var(--navarro-scrollbar-hover);
 }
 
 @layer base {
@@ -372,16 +373,17 @@
 /* Theme is scoped to the live app shell as well as the document root, so
    embedded app contexts and the editor canvas resolve the same palette. */
 .nv-app-shell[data-theme="light"] {
-  --nv-bg: #F2F1EE;
-  --nv-surface-1: #FFFFFF;
-  --nv-surface-2: #F8F7F4;
-  --nv-surface-3: #EEECE7;
-  --nv-surface-raised: #FFFFFF;
-  --nv-text: #202326;
-  --nv-text-muted: #555D65;
-  --nv-text-subtle: #747B82;
-  --nv-border: rgba(32, 35, 38, 0.12);
-  --nv-border-strong: rgba(32, 35, 38, 0.2);
+  --nv-bg: var(--navarro-bg);
+  --nv-surface-1: var(--navarro-panel);
+  --nv-surface-2: var(--navarro-subtle);
+  --nv-surface-3: var(--navarro-raised);
+  --nv-surface-raised: var(--navarro-panel);
+  --nv-text: var(--navarro-text);
+  --nv-text-muted: var(--navarro-text-muted);
+  --nv-text-subtle: var(--navarro-text-subtle);
+  --nv-border: var(--navarro-border);
+  --nv-border-strong: var(--navarro-border-strong);
+  --nv-brand-text: var(--navarro-brand-text);
 }
 .nv-app-shell[data-theme="light"] .nv-app-header,
 .nv-app-shell[data-theme="light"] .nv-inspector {
