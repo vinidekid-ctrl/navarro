@@ -134,7 +134,8 @@ const stableCoverIndex = (value: string): number => {
 
 const getProjectCoverVariant = (project: ProjectRecord): number => {
   const saved = project.metadata?.coverVariant;
-  return typeof saved === 'number' && Number.isInteger(saved) && saved >= 0 && saved < PROJECT_COVER_COUNT
+  return project.metadata?.coverPaletteVersion === 'distinct-20' &&
+    typeof saved === 'number' && Number.isInteger(saved) && saved >= 0 && saved < PROJECT_COVER_COUNT
     ? saved
     : stableCoverIndex(project.id);
 };
@@ -338,6 +339,55 @@ export function IntegratedLibraryView({
     }
     previousProjectIdRef.current = projectId;
   }, [projectId, initialSection]);
+
+  useEffect(() => {
+    if (!workspaceLoaded || !snapshot || !storeRef.current) return;
+
+    const usedVariants = new Set<number>();
+    let changed = false;
+    const now = new Date().toISOString();
+    const projects = snapshot.projects.map((project) => {
+      if (project.deletedAt) return project;
+
+      const saved = project.metadata?.coverVariant;
+      const hasCurrentPalette = project.metadata?.coverPaletteVersion === 'distinct-20' &&
+        typeof saved === 'number' && Number.isInteger(saved) &&
+        saved >= 0 && saved < PROJECT_COVER_COUNT;
+      let variant = hasCurrentPalette && !usedVariants.has(saved as number)
+        ? saved as number
+        : -1;
+
+      if (variant < 0) {
+        const firstChoice = stableCoverIndex(project.id);
+        for (let offset = 0; offset < PROJECT_COVER_COUNT; offset += 1) {
+          const candidate = (firstChoice + offset) % PROJECT_COVER_COUNT;
+          if (!usedVariants.has(candidate)) {
+            variant = candidate;
+            break;
+          }
+        }
+        // Projects beyond the first 20 necessarily reuse a palette entry.
+        if (variant < 0) variant = firstChoice;
+      }
+
+      usedVariants.add(variant);
+      if (hasCurrentPalette && saved === variant) return project;
+
+      changed = true;
+      return {
+        ...project,
+        metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: 'distinct-20' },
+        updatedAt: now,
+      };
+    });
+
+    if (!changed) return;
+    void commitSnapshot((current) => current ? ({
+      ...current,
+      projects,
+      workspace: { ...current.workspace, updatedAt: now },
+    }) : snapshot).catch(() => undefined);
+  }, [workspaceLoaded, snapshot, commitSnapshot]);
 
   useEffect(() => {
     if (riderRefreshKey > 0) setRiderStorageRevision((revision) => revision + 1);
@@ -665,7 +715,7 @@ export function IntegratedLibraryView({
     await commitSnapshot((current) => current ? ({
       ...current,
       projects: current.projects.map((project) => project.id === projectId
-        ? { ...project, metadata: { ...(project.metadata ?? {}), coverVariant: variant }, updatedAt: now }
+        ? { ...project, metadata: { ...(project.metadata ?? {}), coverVariant: variant, coverPaletteVersion: 'distinct-20' }, updatedAt: now }
         : project),
     }) : snapshot!);
     setCoverPickerTarget(null);
@@ -703,7 +753,7 @@ export function IntegratedLibraryView({
       owner: { kind: 'local', id: 'local' },
       createdAt: now,
       updatedAt: now,
-      metadata: { coverVariant: chooseAvailableProjectCoverVariant(snapshot?.projects ?? [], projectId) },
+      metadata: { coverVariant: chooseAvailableProjectCoverVariant(snapshot?.projects ?? [], projectId), coverPaletteVersion: 'distinct-20' },
     };
     const emptyWorkspace = migrateCifraLabWorkspace(
       { folders: [], chords: [], tablatures: [] },
