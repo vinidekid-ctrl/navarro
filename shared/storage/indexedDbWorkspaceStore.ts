@@ -16,7 +16,7 @@ import {
 } from '../domain';
 
 export const NAVARRO_DATABASE_NAME = 'navarro-workspace';
-export const NAVARRO_DATABASE_VERSION = 1;
+export const NAVARRO_DATABASE_VERSION = 2;
 export const NAVARRO_WORKSPACE_KEY = 'primary';
 export const LEGACY_CIFRALAB_STORAGE_KEY = 'cifralab_workspace_v1';
 export const LEGACY_RIDER_STORAGE_KEY = 'tecnica_rider_app_state_v2';
@@ -27,6 +27,13 @@ interface StoredWorkspaceRecord {
   key: string;
   snapshot: WorkspaceSnapshot;
   savedAt: string;
+}
+
+interface StoredRiderRecord {
+  projectId: string;
+  state: Record<string, unknown>;
+  updatedAt: string;
+  revision: number;
 }
 
 interface StoredAssetRecord {
@@ -88,6 +95,9 @@ export class IndexedDbWorkspaceStore {
         const database = request.result;
         if (!database.objectStoreNames.contains('workspaces')) {
           database.createObjectStore('workspaces', { keyPath: 'key' });
+        }
+        if (!database.objectStoreNames.contains('riders')) {
+          database.createObjectStore('riders', { keyPath: 'projectId' });
         }
         if (!database.objectStoreNames.contains('assets')) {
           database.createObjectStore('assets', { keyPath: 'id' });
@@ -179,6 +189,115 @@ export class IndexedDbWorkspaceStore {
     }
     if (!updated) throw new Error('A atualização da Biblioteca não retornou dados.');
     return updated;
+  }
+
+  /** Loads the Rider document owned by one Library project. */
+  async loadProjectRider(projectId: string): Promise<Record<string, unknown> | null> {
+    if (!projectId.trim()) throw new Error('Projeto inválido para carregar o Rider.');
+    const database = await this.openDatabase();
+    const transaction = database.transaction('riders', 'readonly');
+    const request = transaction.objectStore('riders').get(projectId) as IDBRequest<StoredRiderRecord | undefined>;
+    const record = await requestResult(request);
+    await transactionDone(transaction);
+    return record?.state ?? null;
+  }
+
+  /**
+   * Saves the Rider under its own project key and mirrors the same revision into
+   * the Library material/link in one IndexedDB transaction. The two views can
+   * therefore never disagree because of a delayed localStorage refresh.
+   */
+  async saveProjectRider(projectId: string, state: Record<string, unknown>): Promise<void> {
+    if (!projectId.trim()) throw new Error('Projeto inválido para salvar o Rider.');
+    const database = await this.openDatabase();
+    const transaction = database.transaction(['riders', 'workspaces'], 'readwrite');
+    const done = transactionDone(transaction);
+    const riderStore = transaction.objectStore('riders');
+    const workspaceStore = transaction.objectStore('workspaces');
+    const riderRequest = riderStore.get(projectId) as IDBRequest<StoredRiderRecord | undefined>;
+    const workspaceRequest = workspaceStore.get(NAVARRO_WORKSPACE_KEY) as IDBRequest<StoredWorkspaceRecord | undefined>;
+    let riderRecord: StoredRiderRecord | undefined;
+    let workspaceRecord: StoredWorkspaceRecord | undefined;
+    let riderReady = false;
+    let workspaceReady = false;
+    let updateError: Error | null = null;
+
+    const commit = () => {
+      if (!riderReady || !workspaceReady || updateError) return;
+      try {
+        if (!workspaceRecord || !isWorkspaceSnapshot(workspaceRecord.snapshot)) {
+          throw new Error('A Biblioteca precisa estar inicializada antes de salvar um Rider vinculado.');
+        }
+        const current = workspaceRecord.snapshot;
+        const project = current.projects.find((item) => item.id === projectId && !item.deletedAt);
+        if (!project) throw new Error('O projeto vinculado não existe mais na Biblioteca.');
+
+        const now = new Date().toISOString();
+        const materialId = `rider-project-${projectId}`;
+        const converted = migrateRiderState(state, { id: materialId, now });
+        const previousMaterial = current.materials.find((item) => item.id === materialId);
+        const material: MaterialRecord = {
+          ...converted,
+          owner: previousMaterial?.owner ?? converted.owner,
+          tags: previousMaterial?.tags ?? converted.tags,
+          createdAt: previousMaterial?.createdAt ?? now,
+          updatedAt: now,
+          revision: (previousMaterial?.revision ?? 0) + 1,
+        };
+        const hasProjectLink = current.links.some((link) =>
+          link.subjectType === 'material' && link.subjectId === materialId &&
+          link.relation === 'belongs_to_project' && link.targetId === projectId,
+        );
+        const next: WorkspaceSnapshot = {
+          ...current,
+          workspace: { ...current.workspace, updatedAt: now },
+          projects: current.projects.map((item) => item.id === projectId ? { ...item, updatedAt: now } : item),
+          materials: [...current.materials.filter((item) => item.id !== materialId), material],
+          links: hasProjectLink ? current.links : [...current.links, {
+            id: `project-rider-${projectId}`,
+            subjectType: 'material',
+            subjectId: materialId,
+            relation: 'belongs_to_project',
+            targetType: 'project',
+            targetId: projectId,
+            createdAt: now,
+          }],
+        };
+        const errors = validateWorkspaceSnapshot(next);
+        if (errors.length) throw new Error(`Biblioteca inválida ao sincronizar o Rider: ${errors.join(' ')}`);
+
+        riderStore.put({
+          projectId,
+          state: JSON.parse(JSON.stringify(state)) as Record<string, unknown>,
+          updatedAt: now,
+          revision: (riderRecord?.revision ?? 0) + 1,
+        } satisfies StoredRiderRecord);
+        workspaceStore.put({ key: NAVARRO_WORKSPACE_KEY, snapshot: next, savedAt: now } satisfies StoredWorkspaceRecord);
+      } catch (cause) {
+        updateError = cause instanceof Error ? cause : new Error('Não foi possível salvar o Rider do projeto.');
+        transaction.abort();
+      }
+    };
+
+    riderRequest.onsuccess = () => { riderRecord = riderRequest.result; riderReady = true; commit(); };
+    riderRequest.onerror = () => { updateError = riderRequest.error ?? new Error('Falha ao ler o Rider do projeto.'); transaction.abort(); };
+    workspaceRequest.onsuccess = () => { workspaceRecord = workspaceRequest.result; workspaceReady = true; commit(); };
+    workspaceRequest.onerror = () => { updateError = workspaceRequest.error ?? new Error('Falha ao ler a Biblioteca.'); transaction.abort(); };
+
+    try {
+      await done;
+    } catch (cause) {
+      throw updateError ?? (cause instanceof Error ? cause : new Error('Não foi possível concluir o salvamento do Rider.'));
+    }
+  }
+
+  /** Removes the Rider payload when its Library project is permanently deleted. */
+  async deleteProjectRider(projectId: string): Promise<void> {
+    if (!projectId.trim()) return;
+    const database = await this.openDatabase();
+    const transaction = database.transaction('riders', 'readwrite');
+    transaction.objectStore('riders').delete(projectId);
+    await transactionDone(transaction);
   }
 
   async saveAsset(reference: AssetReference, blob: Blob): Promise<void> {
