@@ -522,6 +522,30 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
     }));
   };
 
+  const handleSave = useCallback(async () => {
+    setSaveStatus('saving');
+    try {
+      if (projectId) {
+        const store = new IndexedDbWorkspaceStore();
+        try {
+          await store.saveProjectRider(projectId, state as unknown as Record<string, unknown>);
+          // Keep the legacy key as a recoverable copy for older beta builds.
+          saveRiderState(state, undefined, riderStorageKey);
+          window.top?.postMessage({ type: 'NAVARRO_RIDER_SAVED', projectId }, window.location.origin);
+        } finally {
+          await store.close();
+        }
+      } else if (!saveRiderState(state, undefined, riderStorageKey)) {
+        throw new Error('Não foi possível salvar o Rider neste navegador.');
+      }
+      setSaveStatus('saved');
+      setStatusBanner(interfaceLanguage === 'en' ? 'Rider saved successfully.' : 'Rider salvo na Biblioteca.');
+    } catch (cause) {
+      setSaveStatus('error');
+      setStatusBanner(cause instanceof Error ? cause.message : (interfaceLanguage === 'en' ? 'Could not save the Rider.' : 'Não foi possível salvar o Rider.'));
+    }
+  }, [projectId, state, riderStorageKey, interfaceLanguage]);
+
   const warnings = collectRiderWarnings(state);
   const getWarningCopy = (warning: (typeof warnings)[number]) => {
     if (interfaceLanguage !== 'en') {
@@ -617,6 +641,7 @@ function RiderWorkspace({ projectId }: { projectId?: string | null } = {}) {
         equipmentsCount={state.equipments.length}
         connectionsCount={state.connections.length}
         saveStatus={saveStatus}
+        onSave={() => { void handleSave(); }}
         projectLinked={Boolean(projectId)}
         warnings={warnings}
         canUndo={canUndo}
