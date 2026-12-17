@@ -180,7 +180,7 @@
 .music-tool-button:hover,
 .music-tool-button.active {
   background: var(--studio-accent-soft);
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
 }
 .music-tool-letter {
   display: grid;
@@ -220,7 +220,7 @@
 .music-toolbar-primary {
   background: var(--studio-accent);
   color: white;
-  border-color: var(--studio-accent);
+  border-color: var(--studio-accent-text);
 }
 .music-toolbar-primary:disabled { opacity: .45; cursor: not-allowed; }
 .music-font-controls {
@@ -235,7 +235,7 @@
   font-variant-numeric: tabular-nums;
 }
 .music-font-controls button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; }
-.music-font-controls button:hover { background: var(--studio-subtle); color: var(--studio-accent); }
+.music-font-controls button:hover { background: var(--studio-subtle); color: var(--studio-accent-text); }
 .music-font-controls span { min-width: 18px; text-align: center; }
 .music-document-scroll {
   overflow: auto;
@@ -382,7 +382,7 @@
   color: var(--studio-text);
   font-size: 12px;
 }
-.music-insert-popover button:hover { color: var(--studio-accent); }
+.music-insert-popover button:hover { color: var(--studio-accent-text); }
 .music-embedded-block {
   width: 100%;
   margin: 16px 0;
@@ -709,7 +709,7 @@
 .music-inspector-tool-tabs button.active {
   border-color: var(--studio-accent-border);
   background: var(--studio-accent-soft);
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
 }
 .music-inspector-tool-content {
   min-width: 0;
