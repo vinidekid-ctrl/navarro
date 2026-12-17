@@ -1077,7 +1077,7 @@ function NavarroGlobalRail({
               aria-label={label}
               aria-current={active ? 'page' : undefined}
               className={isHome
-                ? `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors md:w-full md:flex-none md:rounded-xl md:px-1 md:py-3 ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-100'}`
+                ? `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors md:w-full md:flex-none md:rounded-xl md:px-1 md:py-3 ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-[var(--nv-text-subtle)] hover:bg-white/[0.05] hover:text-zinc-100'}`
                 : `flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors ${active ? 'bg-[var(--nv-brand-soft)] text-[var(--nv-brand-text)]' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'}`}
             >
               <Icon className={isHome ? "h-[19px] w-[19px]" : "h-4 w-4"} strokeWidth={active ? 2.2 : 1.8} />
