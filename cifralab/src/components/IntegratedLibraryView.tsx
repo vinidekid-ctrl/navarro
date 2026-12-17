@@ -46,6 +46,7 @@ type MaterialFilter = 'all' | 'song' | 'chord' | 'tablature' | 'note' | 'documen
 
 interface IntegratedLibraryViewProps {
   language: LanguageCode;
+  projectContextId?: string | null;
   folders: ProjectFolder[];
   chords: SavedChord[];
   tablatures: SavedTablature[];
@@ -148,6 +149,7 @@ function mergeSnapshot(
 
 export function IntegratedLibraryView({
   language,
+  projectContextId,
   folders,
   chords,
   tablatures,
@@ -185,6 +187,13 @@ export function IntegratedLibraryView({
   const [riderStorageRevision, setRiderStorageRevision] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [selectedProjectCollectionId, setSelectedProjectCollectionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (projectContextId === undefined) return;
+    setRequestedProjectId(projectContextId);
+    setSelectedProjectId(projectContextId);
+    setSelectedProjectCollectionId(null);
+  }, [projectContextId]);
 
   useEffect(() => {
     const handleProjectContext = (event: MessageEvent) => {
