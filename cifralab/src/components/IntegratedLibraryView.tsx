@@ -182,6 +182,7 @@ export function IntegratedLibraryView({
   const [preview, setPreview] = useState<WorkspaceSnapshot | null>(null);
   const [section, setSection] = useState<LibrarySection>('projects');
   const [requestedProjectId, setRequestedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
+  const [riderStorageRevision, setRiderStorageRevision] = useState(0);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('projectId'));
   const [selectedProjectCollectionId, setSelectedProjectCollectionId] = useState<string | null>(null);
 
@@ -198,6 +199,15 @@ export function IntegratedLibraryView({
     window.addEventListener('message', handleProjectContext);
     return () => window.removeEventListener('message', handleProjectContext);
   }, []);
+  useEffect(() => {
+    const handleRiderStorageChange = (event: StorageEvent) => {
+      const riderKey = requestedProjectId ? getProjectRiderStorageKey(requestedProjectId) : LEGACY_RIDER_STORAGE_KEY;
+      if (event.key === riderKey || event.key === null) setRiderStorageRevision((revision) => revision + 1);
+    };
+    window.addEventListener('storage', handleRiderStorageChange);
+    return () => window.removeEventListener('storage', handleRiderStorageChange);
+  }, [requestedProjectId]);
+
   const [newProjectCollectionName, setNewProjectCollectionName] = useState('');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<MaterialFilter>('all');
@@ -213,7 +223,7 @@ export function IntegratedLibraryView({
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
   const [bulkCollectionTarget, setBulkCollectionTarget] = useState('');
   const [bulkProjectTarget, setBulkProjectTarget] = useState('');
-  const [renameTarget, setRenameTarget] = useState<{ type: 'project' | 'collection'; id: string; name: string } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<{ type: 'project' | 'collection' | 'material'; id: string; name: string } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => void } | null>(null);
@@ -309,7 +319,7 @@ export function IntegratedLibraryView({
         workspace: { ...latest.workspace, updatedAt: new Date().toISOString() },
       };
     }).catch(() => undefined);
-  }, [folders, chords, tablatures, workspaceLoaded, requestedProjectId, commitSnapshot]);
+  }, [folders, chords, tablatures, workspaceLoaded, requestedProjectId, riderStorageRevision, commitSnapshot]);
 
   const prepareImport = async () => {
     const store = storeRef.current;
@@ -645,7 +655,7 @@ export function IntegratedLibraryView({
     if (renameTarget.type === 'project') {
       const duplicate = snapshot.projects.some((item) => !item.deletedAt && item.id !== renameTarget.id && item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') === normalized);
       if (duplicate) { setRenameError(text('Já existe um projeto com esse nome.', 'A project with this name already exists.')); return; }
-    } else {
+    } else if (renameTarget.type === 'collection') {
       const parentIds = snapshot.links.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === renameTarget.id).map((link) => link.subjectId);
       const duplicate = snapshot.collections.some((item) => {
         if (item.deletedAt || item.id === renameTarget.id || item.name.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR') !== normalized) return false;
@@ -658,9 +668,9 @@ export function IntegratedLibraryView({
     try {
       await commitSnapshot((current) => {
         if (!current) return snapshot;
-        return renameTarget.type === 'project'
-          ? { ...current, projects: current.projects.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) }
-          : { ...current, collections: current.collections.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) };
+        if (renameTarget.type === 'project') return { ...current, projects: current.projects.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) };
+        if (renameTarget.type === 'collection') return { ...current, collections: current.collections.map((item) => item.id === renameTarget.id ? { ...item, name, updatedAt: now } : item) };
+        return { ...current, materials: current.materials.map((item) => item.id === renameTarget.id ? { ...item, title: name, updatedAt: now, revision: item.revision + 1 } : item) };
       });
       setRenameTarget(null); setRenameError(null); setNotice(text('Nome atualizado.', 'Name updated.'));
     } catch { /* commitSnapshot displays the storage error. */ }
@@ -746,6 +756,15 @@ export function IntegratedLibraryView({
       description: text('Mover "' + project.name + '" e ' + collectionIds.length + ' pasta(s) para a Lixeira? Os ' + materialIds.size + ' documento(s) serão preservados na Biblioteca e desvinculados. Você poderá restaurar o projeto depois.', 'Move "' + project.name + '" and its ' + collectionIds.length + ' folder(s) to Trash? The ' + materialIds.size + ' document(s) will remain in the Library, unlinked. You can restore the project later.'),
       confirmLabel: text('Mover para a Lixeira', 'Move to Trash'),
       onConfirm: () => { void moveProjectToTrash(project); },
+    });
+  };
+
+  const requestMoveMaterialToTrash = (material: MaterialRecord) => {
+    setConfirmation({
+      title: text('Mover documento para a Lixeira?', 'Move document to Trash?'),
+      description: text('Mover "' + material.title + '" para a Lixeira? Você poderá restaurá-lo depois.', 'Move "' + material.title + '" to Trash? You can restore it later.'),
+      confirmLabel: text('Mover para a Lixeira', 'Move to Trash'),
+      onConfirm: () => { void moveToTrash(material); },
     });
   };
 
@@ -1028,7 +1047,8 @@ export function IntegratedLibraryView({
                 {(material.kind === 'chord' || material.kind === 'tablature' || material.kind === 'song') && (
                   <button type="button" onClick={() => openMaterial(material)} className="text-xs font-medium text-[var(--studio-accent)]">{text('Abrir', 'Open')}</button>
                 )}
-                <button type="button" onClick={() => void moveToTrash(material)} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:text-red-500 hover:bg-[var(--studio-subtle)]" aria-label={text("Mover para a Lixeira", "Move to trash")}><Trash2 className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'material', id: material.id, name: material.title }); }} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]" aria-label={text('Renomear documento', 'Rename document')}><Pencil className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => requestMoveMaterialToTrash(material)} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:text-red-500 hover:bg-[var(--studio-subtle)]" aria-label={text("Mover para a Lixeira", "Move to trash")}><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
               <div className="flex items-center gap-2">
               {snapshot && snapshot.collections.length > 0 && (
@@ -1170,13 +1190,40 @@ export function IntegratedLibraryView({
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                     {selectedCollectionMaterials.map((material) => (
-                      <article key={material.id} className="studio-card p-4 min-w-0">
-                        <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Documento', 'Document')}</p>
-                        <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-1 truncate">{material.title}</h5>
-                        {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+                      <article
+                        key={material.id}
+                        role={material.kind === 'song' ? 'button' : undefined}
+                        tabIndex={material.kind === 'song' ? 0 : undefined}
+                        onClick={(event) => {
+                          if (material.kind !== 'song') return;
+                          if (event.target instanceof HTMLElement && event.target.closest('button, details, summary, input, select, a')) return;
+                          openMaterial(material, selectedProjectCollection.id);
+                        }}
+                        onKeyDown={(event) => {
+                          if (material.kind !== 'song' || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                          event.preventDefault();
+                          openMaterial(material, selectedProjectCollection.id);
+                        }}
+                        className={`studio-card p-4 min-w-0 ${material.kind === 'song' ? 'cursor-pointer transition-colors hover:border-[var(--studio-accent-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--studio-accent)]' : ''}`}
+                        aria-label={material.kind === 'song' ? text('Abrir documento ' + material.title, 'Open document ' + material.title) : undefined}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Documento', 'Document')}</p>
+                            <h5 className="text-sm font-semibold text-[var(--studio-text)] mt-1 truncate">{material.title}</h5>
+                            {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
+                          </div>
+                          <details className="relative shrink-0" onClick={(event) => event.stopPropagation()}>
+                            <summary className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><MoreHorizontal className="w-4 h-4" /></summary>
+                            <div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl">
+                              <button type="button" onClick={(event) => { event.stopPropagation(); setRenameError(null); setRenameTarget({ type: 'material', id: material.id, name: material.title }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear documento', 'Rename document')}</button>
+                              <button type="button" onClick={(event) => { event.stopPropagation(); requestMoveMaterialToTrash(material); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button>
+                            </div>
+                          </details>
+                        </div>
                         <div className="mt-4 flex items-center justify-between">
                           <span className="text-[10px] text-[var(--studio-muted)]">{formatDate(material.updatedAt, language)}</span>
-                          {material.kind === 'song' && <button type="button" onClick={() => openMaterial(material, selectedProjectCollection.id)} className="text-xs font-medium text-[var(--studio-accent)]">{text('Abrir documento', 'Open document')}</button>}
+                          {material.kind === 'song' && <span className="text-xs font-medium text-[var(--studio-accent)]">{text('Abrir documento', 'Open document')} <span aria-hidden="true">↗</span></span>}
                         </div>
                       </article>
                     ))}
@@ -1376,7 +1423,7 @@ export function IntegratedLibraryView({
       )}
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-3 py-2 text-sm text-[var(--studio-text)]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label={text('Fechar aviso', 'Dismiss notice')}><X className="h-4 w-4" /></button></div>}
       {confirmation && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmation(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="navarro-confirm-title" aria-describedby="navarro-confirm-description" className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-confirm-title" className="text-lg font-semibold text-[var(--studio-text)]">{confirmation.title}</h3><p id="navarro-confirm-description" className="mt-2 text-sm leading-6 text-[var(--studio-muted)]">{confirmation.description}</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfirmation(null)} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="button" onClick={() => { const action = confirmation.onConfirm; setConfirmation(null); action(); }} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{confirmation.confirmLabel}</button></div></section></div>}
-      {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onKeyDown={(event) => { if (event.key === 'Escape') { setRenameTarget(null); setRenameError(null); } }} onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : text('Renomear pasta', 'Rename folder')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
+      {renameTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setRenameTarget(null); setRenameError(null); } }}><form role="dialog" aria-modal="true" aria-labelledby="navarro-rename-title" onKeyDown={(event) => { if (event.key === 'Escape') { setRenameTarget(null); setRenameError(null); } }} onSubmit={(event) => { event.preventDefault(); void saveRename(); }} className="w-full max-w-md rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-5 shadow-2xl"><h3 id="navarro-rename-title" className="text-lg font-semibold text-[var(--studio-text)]">{renameTarget.type === 'project' ? text('Renomear projeto', 'Rename project') : renameTarget.type === 'collection' ? text('Renomear pasta', 'Rename folder') : text('Renomear documento', 'Rename document')}</h3><label htmlFor="navarro-rename-input" className="mt-4 block text-sm text-[var(--studio-muted)]">{text('Novo nome', 'New name')}</label><input id="navarro-rename-input" autoFocus value={renameTarget.name} onChange={(event) => { setRenameTarget({ ...renameTarget, name: event.target.value }); setRenameError(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-bg)] px-3 text-sm text-[var(--studio-text)]" maxLength={100} />{renameError && <p role="alert" className="mt-2 text-sm text-red-500">{renameError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => { setRenameTarget(null); setRenameError(null); }} className="rounded-lg border border-[var(--studio-border)] px-4 py-2 text-sm">{text('Cancelar', 'Cancel')}</button><button type="submit" disabled={!renameTarget.name.trim() || saving} className="studio-btn-accent rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">{saving ? text('Salvando...', 'Saving...') : text('Salvar', 'Save')}</button></div></form></div>}
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
     </div>
   );
