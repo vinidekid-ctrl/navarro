@@ -260,7 +260,20 @@ export function IntegratedLibraryView({
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<MaterialFilter>('all');
   const [collectionFilter, setCollectionFilter] = useState('all');
-  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const [layout, setLayout] = useState<'grid' | 'list'>(() => {
+    try {
+      return globalThis.localStorage?.getItem('navarro-library-layout-v1') === 'list' ? 'list' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
+  useEffect(() => {
+    try {
+      globalThis.localStorage?.setItem('navarro-library-layout-v1', layout);
+    } catch {
+      // The preference remains available for this session if storage is unavailable.
+    }
+  }, [layout]);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectKind, setNewProjectKind] = useState<ProjectKind>('show');
