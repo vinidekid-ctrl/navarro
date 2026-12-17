@@ -1117,9 +1117,14 @@ export function IntegratedLibraryView({
     const itemLinks = snapshot?.links.filter((link) =>
       link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'in_collection',
     ) ?? [];
-    const projectLinks = snapshot?.links.filter((link) =>
+    const directProjectIds = (snapshot?.links ?? []).filter((link) =>
       link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'belongs_to_project',
-    ) ?? [];
+    ).map((link) => link.targetId);
+    const collectionIds = itemLinks.map((link) => link.targetId);
+    const inheritedProjectIds = (snapshot?.links ?? []).filter((link) =>
+      link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && collectionIds.includes(link.targetId),
+    ).map((link) => link.subjectId);
+    const linkedProjectIds = [...new Set([...directProjectIds, ...inheritedProjectIds])];
     const inTrash = Boolean(material.deletedAt);
     const externalMusicUrl = getExternalMusicUrl(material);
     return (
@@ -1136,14 +1141,22 @@ export function IntegratedLibraryView({
           </div>
           <span className="text-[10px] text-[var(--studio-muted)] shrink-0">{formatDate(material.updatedAt, language)}</span>
         </div>
-        {(itemLinks.length > 0 || projectLinks.length > 0) && (
-          <div className="flex flex-wrap gap-1.5 mt-3">
+        {(itemLinks.length > 0 || linkedProjectIds.length > 0) && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {itemLinks.map((link) => (
               <span key={link.id} className="inline-flex items-center gap-1 rounded-full bg-[var(--studio-subtle)] px-2 py-1 text-[10px] text-[var(--studio-muted)]">
-                {collectionName(link.targetId)}
-                {!inTrash && <button type="button" onClick={() => void removeFromCollection(material.id, link.targetId)} aria-label={text(`Remover de ${collectionName(link.targetId)}`, `Remove from ${collectionName(link.targetId)}`)}><X className="w-3 h-3" /></button>}
+                <span>{collectionName(link.targetId)}</span>
+                {!inTrash && <button type="button" onClick={() => void removeFromCollection(material.id, link.targetId)} aria-label={text('Remover da coleção ' + collectionName(link.targetId), 'Remove from collection ' + collectionName(link.targetId))}><X className="w-3 h-3" /></button>}
               </span>
             ))}
+            {linkedProjectIds.map((projectId) => {
+              const project = snapshot?.projects.find((item) => item.id === projectId && !item.deletedAt);
+              if (!project) return null;
+              return <span key={projectId} className="inline-flex items-center gap-1 rounded-full border border-[var(--studio-accent-border)] bg-[var(--studio-accent-soft)] px-2 py-1 text-[10px] text-[var(--studio-accent-text)]">
+                <button type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setSection('projects'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }}>{project.name}</button>
+                {!inTrash && <button type="button" onClick={() => void removeFromProject(material.id, project.id)} aria-label={text('Desvincular do projeto ' + project.name, 'Unlink from project ' + project.name)}><X className="w-3 h-3" /></button>}
+              </span>;
+            })}
           </div>
         )}
         <div className="flex items-center justify-between gap-2 mt-4">
@@ -1158,6 +1171,7 @@ export function IntegratedLibraryView({
                 {(material.kind === 'chord' || material.kind === 'tablature' || material.kind === 'song') && (
                   <button type="button" onClick={() => openMaterial(material)} className="text-xs font-medium text-[var(--studio-accent-text)]">{text('Abrir', 'Open')}</button>
                 )}
+                <button type="button" onClick={() => void duplicateMaterial(material)} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]" aria-label={text('Duplicar documento', 'Duplicate document')} title={text('Duplicar documento', 'Duplicate document')}><Copy className="w-3.5 h-3.5" /></button>
                 <button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'material', id: material.id, name: material.title }); }} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]" aria-label={text('Renomear documento', 'Rename document')}><Pencil className="w-3.5 h-3.5" /></button>
                 <button type="button" onClick={() => requestMoveMaterialToTrash(material)} className="p-1.5 rounded-md text-[var(--studio-muted)] hover:text-red-500 hover:bg-[var(--studio-subtle)]" aria-label={text("Mover para a Lixeira", "Move to trash")}><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
@@ -1344,6 +1358,7 @@ export function IntegratedLibraryView({
                           <details className="relative shrink-0" onClick={(event) => event.stopPropagation()}>
                             <summary aria-label={text('Ações do documento', 'Document actions')} className="list-none cursor-pointer rounded-lg p-1.5 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações do documento', 'Document actions')}</span><MoreHorizontal className="w-4 h-4" aria-hidden="true" /></summary>
                             <div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl">
+                              <button type="button" onClick={(event) => { event.stopPropagation(); void duplicateMaterial(material); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Copy className="w-3.5 h-3.5" />{text('Duplicar documento', 'Duplicate document')}</button>
                               <button type="button" onClick={(event) => { event.stopPropagation(); setRenameError(null); setRenameTarget({ type: 'material', id: material.id, name: material.title }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="w-3.5 h-3.5" />{text('Renomear documento', 'Rename document')}</button>
                               <button type="button" onClick={(event) => { event.stopPropagation(); requestMoveMaterialToTrash(material); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="w-3.5 h-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button>
                             </div>
@@ -1481,7 +1496,7 @@ export function IntegratedLibraryView({
           </form>
           <div className="flex flex-wrap gap-2"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={collectionSearch} onChange={(event) => setCollectionSearch(event.target.value)} placeholder={text('Buscar pastas...', 'Search folders...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select></div>
           {visibleCollections.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhuma pasta encontrada.', 'No folders found.')}</div> : <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {visibleCollections.map((collection) => <article key={collection.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]"><button type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="min-w-0 flex-1 text-left"><p className="truncate font-medium text-sm text-[var(--studio-text)]">{collection.name}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')} · {formatDate(collection.updatedAt, language)}</p></button><details className="relative shrink-0"><summary aria-label={text('Ações da pasta', 'Folder actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações da pasta', 'Folder actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => requestMoveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></article>)}
+            {visibleCollections.map((collection) => <article key={collection.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--studio-border)] p-4 hover:border-[var(--studio-accent-border)]"><button type="button" onClick={() => { setCollectionFilter(collection.id); setSection('all'); }} className="min-w-0 flex-1 text-left"><p className="truncate font-medium text-sm text-[var(--studio-text)]">{collection.name}</p><p className="mt-1 text-[10px] text-[var(--studio-accent-text)]">{projectLinks.filter((link) => link.subjectType === 'project' && link.relation === 'contains' && link.targetType === 'collection' && link.targetId === collection.id).map((link) => projectRecords.find((project) => project.id === link.subjectId)?.name).filter(Boolean).join(' · ') || text('Sem projeto vinculado', 'No linked project')}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{countLabel(collectionCounts.get(collection.id) ?? 0, 'item', 'itens', 'item', 'items')} · {formatDate(collection.updatedAt, language)}</p></button><details className="relative shrink-0"><summary aria-label={text('Ações da pasta', 'Folder actions')} className="list-none cursor-pointer rounded-lg p-2 text-[var(--studio-muted)] hover:bg-[var(--studio-subtle)]"><span className="sr-only">{text('Ações da pasta', 'Folder actions')}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-1 shadow-xl"><button type="button" onClick={() => { setRenameError(null); setRenameTarget({ type: 'collection', id: collection.id, name: collection.name }); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--studio-subtle)]"><Pencil className="h-3.5 w-3.5" />{text('Renomear pasta', 'Rename folder')}</button><button type="button" onClick={() => requestMoveCollectionToTrash(collection)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-500 hover:bg-[var(--studio-subtle)]"><Trash2 className="h-3.5 w-3.5" />{text('Mover para lixeira', 'Move to Trash')}</button></div></details></article>)}
           </div>}
         </section>
       ) : (
