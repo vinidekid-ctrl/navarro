@@ -6,9 +6,11 @@ const baseURL = process.env.BASE_URL || 'http://127.0.0.1:4173/';
 const artifactsDir = path.resolve(process.env.VISUAL_ARTIFACTS_DIR || 'visual-audit');
 const axePath = path.join(path.dirname(process.env.PLAYWRIGHT_MODULE_PATH || require.resolve('playwright')), 'axe-core/axe.min.js');
 const viewports = [
-  { name: 'mobile', width: 390, height: 844 },
-  { name: 'tablet', width: 768, height: 1024 },
-  { name: 'desktop', width: 1440, height: 1000 },
+  { name: 'iphone-13-mini', width: 375, height: 812, deviceScaleFactor: 3, isMobile: true, hasTouch: true, theme: 'dark' },
+  { name: 'ipad-9', width: 810, height: 1080, deviceScaleFactor: 2, isMobile: true, hasTouch: true, theme: 'dark' },
+  { name: 'desktop', width: 1440, height: 1000, deviceScaleFactor: 1, isMobile: false, hasTouch: false, theme: 'dark' },
+  { name: 'iphone-13-mini-light', width: 375, height: 812, deviceScaleFactor: 3, isMobile: true, hasTouch: true, theme: 'light' },
+  { name: 'desktop-light', width: 1440, height: 1000, deviceScaleFactor: 1, isMobile: false, hasTouch: false, theme: 'light' },
 ];
 
 fs.mkdirSync(artifactsDir, { recursive: true });
@@ -40,7 +42,17 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
   try {
     for (const viewport of viewports) {
-      const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1 });
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        deviceScaleFactor: viewport.deviceScaleFactor,
+        isMobile: viewport.isMobile,
+        hasTouch: viewport.hasTouch,
+        colorScheme: viewport.theme,
+      });
+      await context.addInitScript((theme) => {
+        localStorage.setItem('navarro_theme_preference', theme);
+        localStorage.setItem('navarro_interface_language', 'pt');
+      }, viewport.theme);
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.setDefaultNavigationTimeout(30000);
