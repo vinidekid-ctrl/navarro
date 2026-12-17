@@ -32,6 +32,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         help: violation.help,
         nodes: violation.nodes.slice(0, 8).map((node) => ({
           target: node.target,
+          html: node.html,
           summary: node.failureSummary,
         })),
         totalNodes: violation.nodes.length,
@@ -188,6 +189,14 @@ fs.mkdirSync(artifactsDir, { recursive: true });
         await globalNav.getByRole('button', { name: 'CifraLab' }).click();
         await page.locator('.nv-app-shell').waitFor({ state: 'detached' });
         await frame.locator('.music-document-main').waitFor({ state: 'visible' });
+        await frame.getByLabel('Título da música').fill('Horizonte — versão ao vivo');
+        await frame.getByLabel('Artista').fill('Banda de Exemplo');
+        await frame.getByLabel('Letra — página 1').fill('A cidade acende\nE o palco respira\nA noite começa\nNo horizonte da gira');
+        await frame.getByRole('button', { name: 'Salvar' }).waitFor({ state: 'visible' });
+        await page.waitForTimeout(1500);
+        if (!(await frame.getByRole('button', { name: 'Salvar' }).isDisabled())) {
+          throw new Error('The CifraLab synthetic document did not reach its saved state.');
+        }
         await injectAxeIntoIframe();
         await capture('cifralab-documento-preenchido', frame.locator('body'));
         await auditA11y('cifralab-documento-preenchido', viewport.name, frame.locator('body'));
