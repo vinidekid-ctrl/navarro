@@ -1454,6 +1454,11 @@ export default function App() {
         navigate('rider', data.projectId);
         return;
       }
+      if (data.type === 'NAVARRO_OPEN_PROJECTS') {
+        const requestedProjectId = typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : activeProjectId;
+        navigate('projects', requestedProjectId);
+        return;
+      }
       if (data.type === 'NAVARRO_OPEN_CIFRALAB') {
         const requestedProjectId = typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : activeProjectId;
         navigate('cifralab', requestedProjectId);
