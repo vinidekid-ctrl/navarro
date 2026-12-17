@@ -1903,7 +1903,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--nv-brand-text)]">
                       {language === 'en' ? 'NEW STAGE PROJECT' : 'NOVO PROJETO DE PALCO'}
                     </p>
-                    <h3 className="text-base sm:text-lg font-bold text-white mt-0.5">
+                    <h3 className="text-base sm:text-lg font-bold text-[var(--nv-text)] mt-0.5">
                       {label('Escolha como começar seu rider técnico', 'Choose how to start your technical rider')}
                     </h3>
                     <p className="text-xs text-zinc-400 mt-0.5">
@@ -1930,7 +1930,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[var(--nv-brand)] text-white flex items-center justify-center">
                       <LayoutTemplate className="w-4.5 h-4.5" aria-hidden="true" />
                     </div>
-                    <div className="text-sm font-bold text-white">{label('Biblioteca de modelos', 'Template library')} </div>
+                    <div className="text-sm font-bold text-[var(--nv-brand-text)]">{label('Biblioteca de modelos', 'Template library')} </div>
                     <p className="text-[11px] text-zinc-300 leading-relaxed">
                       20 formações prontas (solo, rock, eletrônica e mais) ou seus modelos salvos.
                     </p>
@@ -1945,7 +1945,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[#232830] text-zinc-100 flex items-center justify-center">
                       <FilePlus2 className="w-4.5 h-4.5" aria-hidden="true" />
                     </div>
-                    <div className="text-sm font-bold text-white">{label('Começar do zero', 'Start from scratch')} </div>
+                    <div className="text-sm font-bold text-[var(--nv-text)]">{label('Começar do zero', 'Start from scratch')} </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
                       {label('Palco em branco para adicionar instrumentos, tomadas e cabos manualmente.', 'Start with a blank stage and add instruments, outlets and cables manually.')}
                     </p>
@@ -1960,7 +1960,7 @@ export const StageMapTab: React.FC<StageMapTabProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[#232830] text-sky-400 flex items-center justify-center">
                       <Upload className="w-4.5 h-4.5" aria-hidden="true" />
                     </div>
-                    <div className="text-sm font-bold text-white">{label('Importar meu modelo', 'Import my template')} </div>
+                    <div className="text-sm font-bold text-[var(--nv-text)]">{label('Importar meu modelo', 'Import my template')} </div>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
                       {label('Abra um rider ou modelo JSON salvo anteriormente no seu computador.', 'Open a rider or JSON template previously saved on your computer.')}
                     </p>
