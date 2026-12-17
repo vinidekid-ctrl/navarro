@@ -1455,7 +1455,8 @@ export default function App() {
         return;
       }
       if (data.type === 'NAVARRO_OPEN_CIFRALAB') {
-        navigate('cifralab');
+        const requestedProjectId = typeof data.projectId === 'string' && data.projectId.trim() ? data.projectId : activeProjectId;
+        navigate('cifralab', requestedProjectId);
       }
     };
     window.addEventListener('message', handleModuleMessage);
