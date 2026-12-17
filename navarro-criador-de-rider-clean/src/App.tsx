@@ -1246,7 +1246,7 @@ function NavarroHome({ onNavigate, language }: { onNavigate: (area: NavarroArea)
             <button type="button" onClick={() => onNavigate('rider')} className="group flex min-h-[270px] min-w-0 flex-col rounded-[22px] border border-[var(--nv-border)] bg-[var(--nv-surface-1)] p-3 text-left transition duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none hover:border-[var(--nv-brand-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-brand)] md:min-h-0">
               <div className="relative flex aspect-[2.25/1] flex-col justify-between overflow-hidden rounded-[15px] bg-[#B83F3A] p-5 text-[#F0EEE8] sm:p-6 md:aspect-auto md:min-h-0 md:flex-1">
                 <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full border-[24px] border-[#191C1E] opacity-90 transition-transform duration-500 group-hover:rotate-12 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
-                <div className="absolute bottom-[-38px] left-[58%] h-44 w-24 rotate-[28deg] bg-[#F0EEE8]" aria-hidden="true" />
+                <div className="absolute bottom-[-38px] left-[72%] h-44 w-20 rotate-[28deg] bg-[#F0EEE8]" aria-hidden="true" />
                 <span className="relative text-[9px] font-bold uppercase tracking-[0.22em]">{language === 'en' ? 'LIVE PRODUCTION' : 'PRODUÇÃO AO VIVO'}</span>
                 <div className="relative">
                   <p className="font-display text-[clamp(1.7rem,3vw,2.7rem)] font-bold leading-[0.82] tracking-[-0.04em]">{language === 'en' ? <>MAKE IT<br />LIVE.</> : <>FAÇA<br />ACONTECER.</>}</p>
