@@ -92,6 +92,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
       return rect.width / rect.height;
     });
     assert.ok(Math.abs(coverRatio - 1) < 0.02, `Project artwork must be square (1:1), got ${coverRatio}`);
+    await page.screenshot({ path: path.join(artifactsDir, 'navarro-library-album-cover.png'), fullPage: true });
 
     const songCollection = `QA Song Collection ${suffix}`;
     const songTitle = `QA Music Document ${suffix}`;
