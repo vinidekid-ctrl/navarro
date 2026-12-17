@@ -87,6 +87,13 @@ const createId = (prefix: string): string => {
 const formatDate = (value: string, language: LanguageCode): string =>
   new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
 
+function getExternalMusicUrl(material: MaterialRecord): string | null {
+  const payload = material.content?.payload;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const value = payload.externalMusicUrl;
+  return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
+}
+
 function ProjectThumbnail({ project, className = '' }: { project: ProjectRecord; className?: string }) {
   const cover = typeof project.metadata?.coverDataUrl === 'string' ? project.metadata.coverDataUrl : '';
   if (cover) return <img src={cover} alt="" className={`h-full w-full object-cover ${className}`} />;
@@ -1103,6 +1110,7 @@ export function IntegratedLibraryView({
       link.subjectType === 'material' && link.subjectId === material.id && link.relation === 'belongs_to_project',
     ) ?? [];
     const inTrash = Boolean(material.deletedAt);
+    const externalMusicUrl = getExternalMusicUrl(material);
     return (
       <article key={material.id} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-4 min-w-0">
         <div className="flex items-start justify-between gap-3">
@@ -1112,7 +1120,7 @@ export function IntegratedLibraryView({
               <p className="text-[10px] uppercase tracking-wider text-[var(--studio-muted)]">{typeLabels[material.kind] ?? text('Material', 'Item')}</p>
               <h3 className="font-medium text-sm text-[var(--studio-text)] mt-1 truncate">{material.title}</h3>
               {material.artist && <p className="text-xs text-[var(--studio-muted)] mt-1 truncate">{material.artist}</p>}
-              {typeof material.content?.payload?.externalMusicUrl === 'string' && /^https?:\/\//i.test(material.content.payload.externalMusicUrl) && <a href={material.content.payload.externalMusicUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--studio-accent-text)] hover:underline"><ExternalLink className="h-3 w-3" />{text('Abrir música', 'Open track')}</a>}
+              {externalMusicUrl && <a href={externalMusicUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--studio-accent-text)] hover:underline"><ExternalLink className="h-3 w-3" />{text('Abrir música', 'Open track')}</a>}
             </div>
           </div>
           <span className="text-[10px] text-[var(--studio-muted)] shrink-0">{formatDate(material.updatedAt, language)}</span>
