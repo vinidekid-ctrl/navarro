@@ -23,12 +23,12 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   };
   const openProjects = async () => {
     await page.getByTestId('navarro-global-navigation').getByRole('button', { name: 'Projetos' }).click();
-    await frame.locator('#navarro-project-name').waitFor({ timeout: 15000 }).catch(async () => {
+    await frame.locator('#navarro-project-name, #navarro-first-project-name').first().waitFor({ timeout: 15000 }).catch(async () => {
       await frame.getByRole('navigation', { name: 'Caminho atual' }).waitFor({ timeout: 10000 });
     });
   };
   const createProject = async (name) => {
-    await frame.locator('#navarro-project-name').fill(name);
+    await frame.locator('#navarro-project-name, #navarro-first-project-name').first().fill(name);
     await frame.getByRole('button', { name: 'Criar projeto' }).click();
     await frame.getByRole('button', { name: 'Criar Rider do show' }).waitFor({ timeout: 15000 });
   };
@@ -74,7 +74,7 @@ fs.mkdirSync(artifactsDir, { recursive: true });
 
     await openProjects();
     await frame.getByRole('navigation', { name: 'Caminho atual' }).getByRole('button', { name: 'Projetos' }).click();
-    await frame.locator('#navarro-project-name').waitFor({ timeout: 15000 });
+    await frame.locator('#navarro-project-name, #navarro-first-project-name').first().waitFor({ timeout: 15000 });
     await createProject(projectB);
     process.stdout.write('Second project created. Opening its independent Rider...\\n');
     await openRider();
