@@ -986,10 +986,18 @@ function NavarroGlobalRail({
   activeArea,
   onNavigate,
   language,
+  canGoBack,
+  canGoForward,
+  onBack,
+  onForward,
 }: {
   activeArea: NavarroArea;
   onNavigate: (area: NavarroArea) => void;
   language: 'pt' | 'en';
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onBack: () => void;
+  onForward: () => void;
 }) {
   const isHome = activeArea === 'home';
   const items = [
@@ -1023,6 +1031,30 @@ function NavarroGlobalRail({
       >
         N
       </button>
+      <div className={isHome ? "flex shrink-0 flex-row gap-0.5 md:mb-5 md:flex-col" : "mr-3 flex shrink-0 items-center gap-0.5 border-r border-[var(--nv-border)] pr-3"}>
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!canGoBack}
+          data-testid="navarro-history-back"
+          title={language === 'en' ? 'Go back' : 'Voltar'}
+          aria-label={language === 'en' ? 'Go back' : 'Voltar'}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onForward}
+          disabled={!canGoForward}
+          data-testid="navarro-history-forward"
+          title={language === 'en' ? 'Go forward' : 'Avançar'}
+          aria-label={language === 'en' ? 'Go forward' : 'Avançar'}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-300 transition hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       <nav
         aria-label={language === 'en' ? 'Global navigation' : 'Navegação global'}
         className={isHome
