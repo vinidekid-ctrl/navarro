@@ -253,6 +253,7 @@ export function IntegratedLibraryView({
   const [newProjectKind, setNewProjectKind] = useState<ProjectKind>('show');
   const [projectFilter, setProjectFilter] = useState('all');
   const [projectSearch, setProjectSearch] = useState('');
+  const [projectKindFilter, setProjectKindFilter] = useState<'all' | ProjectKind>('all');
   const [collectionSearch, setCollectionSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'updated' | 'name-asc' | 'name-desc'>('updated');
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
@@ -1190,6 +1191,7 @@ export function IntegratedLibraryView({
 
   const projectRecords = (snapshot?.projects ?? []).filter((project) => !project.deletedAt);
   const visibleProjectRecords = projectRecords
+    .filter((project) => projectKindFilter === 'all' || project.kind === projectKindFilter)
     .filter((project) => `${project.name} ${project.description}`.toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR').includes(projectSearch.trim().toLocaleLowerCase(language === 'en' ? 'en-US' : 'pt-BR')))
     .sort((a, b) => sortOrder === 'name-asc'
       ? a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR')
@@ -1413,6 +1415,9 @@ export function IntegratedLibraryView({
               <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--studio-muted)]" /><input value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder={text('Buscar projetos...', 'Search projects...')} className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] py-2 pl-9 pr-3 text-sm" /></div>
+                <select aria-label={text('Filtrar tipo de projeto', 'Filter project type')} value={projectKindFilter} onChange={(event) => setProjectKindFilter(event.target.value as typeof projectKindFilter)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm">
+                  <option value="all">{text('Todos os tipos', 'All types')}</option><option value="show">Show</option><option value="band">{text('Banda', 'Band')}</option><option value="recording">{text('Gravação', 'Recording')}</option><option value="practice">{text('Ensaio', 'Rehearsal')}</option><option value="other">{text('Outro', 'Other')}</option>
+                </select>
                 <select aria-label={text('Ordenar projetos', 'Sort projects')} value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-2 text-sm"><option value="updated">{text('Mais recentes', 'Recently updated')}</option><option value="name-asc">{text('Nome: A–Z', 'Name: A–Z')}</option><option value="name-desc">{text('Nome: Z–A', 'Name: Z–A')}</option></select>
               </div>
               {visibleProjectRecords.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--studio-border)] p-6 text-center text-sm text-[var(--studio-muted)]">{text('Nenhum projeto corresponde à busca.', 'No projects match your search.')}</div> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -1489,6 +1494,7 @@ export function IntegratedLibraryView({
           )}
 
           {section === 'overview' && (
+            <div className="space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: text('Projetos', 'Projects'), count: snapshot?.projects.length ?? 0, action: () => setSection('projects') },
@@ -1496,6 +1502,13 @@ export function IntegratedLibraryView({
                 { label: 'Riders', count: activeMaterials.filter((item) => item.kind === 'rider').length, action: () => { setTypeFilter('rider'); setSection('all'); } },
                 { label: text('Coleções', 'Collections'), count: snapshot?.collections.length ?? 0, action: () => setSection('collections') },
               ].map((item) => <button key={item.label} type="button" onClick={item.action} className="studio-card p-4 text-left hover:border-[var(--studio-accent-border)] transition-colors"><p className="text-2xl font-semibold text-[var(--studio-text)]">{item.count}</p><p className="text-xs text-[var(--studio-muted)] mt-1">{item.label}</p></button>)}
+            </div>
+            {projectRecords.length > 0 && <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[var(--studio-text)]">{text('Projetos recentes', 'Recent projects')}</h3><button type="button" onClick={() => setSection('projects')} className="text-xs text-[var(--studio-accent-text)] hover:underline">{text('Ver todos', 'View all')}</button></div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {[...projectRecords].sort((a,b) => Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,3).map((project) => <button key={project.id} type="button" onClick={() => { setSelectedProjectId(project.id); setSelectedProjectCollectionId(null); setSection('projects'); globalThis.window.top?.postMessage({ type: 'NAVARRO_SELECT_PROJECT', projectId: project.id }, globalThis.window.location.origin); }} className="studio-card overflow-hidden text-left hover:border-[var(--studio-accent-border)] transition-colors"><div className="aspect-[16/7]"><ProjectThumbnail project={project} /></div><div className="p-3"><p className="truncate text-sm font-semibold text-[var(--studio-text)]">{project.name}</p><p className="mt-1 text-[10px] text-[var(--studio-muted)]">{formatDate(project.updatedAt, language)}</p></div></button>)}
+              </div>
+            </section>}
             </div>
           )}
 
