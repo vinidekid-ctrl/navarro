@@ -17,6 +17,8 @@ fs.mkdirSync(artifactsDir, { recursive: true });
   const consoleErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('requestfailed', (request) => consoleErrors.push(`REQUEST FAILED ${request.url()} ${request.failure()?.errorText ?? ''}`));
+  page.on('response', (response) => { if (response.status() >= 400) consoleErrors.push(`HTTP ${response.status()} ${response.url()}`); });
   const frame = page.frameLocator('iframe[title="NAVARRO — Projetos e CifraLab"]');
   const waitForSaved = async () => {
     await page.waitForFunction(() => ['Salvo', 'Sincronizado'].includes(document.querySelector('[data-testid="save-status-badge"]')?.getAttribute('aria-label') ?? ''), null, { timeout: 15000 });
@@ -28,6 +30,9 @@ fs.mkdirSync(artifactsDir, { recursive: true });
     await page.screenshot({ path: path.join(artifactsDir, 'navarro-after-projects-click.png'), fullPage: true });
     process.stdout.write(`After click iframe visible: ${await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').isVisible()} | shell text: ${(await page.locator('body').innerText()).slice(0, 1000)}\\n`);
     await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').waitFor({ state: 'visible', timeout: 15000 });
+    const iframeDebug = await page.locator('iframe[title="NAVARRO — Projetos e CifraLab"]').evaluate((iframe) => ({ src: iframe.src, readyState: iframe.contentDocument?.readyState, body: iframe.contentDocument?.body?.innerText?.slice(0, 1000), html: iframe.contentDocument?.documentElement?.outerHTML?.slice(0, 1600) }));
+    process.stdout.write(`Iframe document after navigation: ${JSON.stringify(iframeDebug)}\\n`);
+    process.stdout.write(`Browser errors so far: ${consoleErrors.join(' | ')}\\n`);
     await page.waitForFunction(() => {
       const iframe = document.querySelector('iframe[title="NAVARRO — Projetos e CifraLab"]');
       return Boolean(iframe?.contentDocument && iframe.contentDocument.readyState === 'complete' && iframe.contentWindow?.location.pathname.includes('/cifralab/'));
